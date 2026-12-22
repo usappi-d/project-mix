@@ -1,0 +1,280 @@
+:root {
+  /* Photoshop CS6〜現行準拠の落ち着いたプロ仕様ダークグレーパレット */
+  --bg-app: #222222;
+  --bg-surface: #323232;
+  --bg-surface-header: #2a2a2a;
+  --bg-surface-elevated: #3d3d3d;
+  --bg-surface-hover: #484848;
+  --bg-surface-active: #242424;
+  --bg-input: #1d1d1d;
+  --bg-canvas-outer: #1e1e1e;
+
+  /* 1px ソリッド境界線 */
+  --border-subtle: #1a1a1a;
+  --border-panel: #424242;
+  --border-control: #525252;
+  --border-focus: #4a8fd6;
+
+  /* 視認性の高い文字色 */
+  --text-primary: #e2e2e2;
+  --text-secondary: #b8b8b8;
+  --text-muted: #868686;
+  --text-disabled: #5c5c5c;
+
+  /* 落ち着いたスチールブルー系アクセント */
+  --accent-blue: #3574b8;
+  --accent-blue-hover: #4183ca;
+  --accent-blue-border: #5596dc;
+  --accent-green: #45a066;
+  --accent-ext: #9673a6;
+
+  /* 太く・くっきり表示されるプロ仕様フォントスタック */
+  --font-sans: "Inter", "Segoe UI", Arial, "BIZ UDPGothic", "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+  --font-mono: "Consolas", "Cascadia Mono", "BIZ UDGothic", "Meiryo", monospace;
+
+  --font-weight-regular: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+
+  --shadow-popup: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  user-select: none;
+  -webkit-font-smoothing: subpixel-antialiased;
+  -moz-osx-font-smoothing: auto;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* スクロールバー */
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: #252525;
+  border-left: 1px solid var(--border-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: #4e4e4e;
+  border: 1px solid #353535;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #626262;
+}
+
+/* ボタン共通（丸み・ネオン感を排したフラット＆ソリッド枠） */
+button {
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  line-height: 1.25;
+  transition: background-color 0.08s ease, border-color 0.08s ease;
+}
+
+button:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-control);
+}
+
+button:active:not(:disabled) {
+  background-color: var(--bg-surface-active);
+}
+
+button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--accent-blue);
+  color: #ffffff;
+  border: 1px solid var(--accent-blue-border);
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-blue-hover);
+  border-color: #6ca8e8;
+}
+
+.btn-secondary {
+  background-color: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-control);
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background-color: var(--bg-surface-hover);
+  border-color: var(--border-control);
+}
+
+/* 入力フォーム */
+input[type="text"],
+input[type="number"],
+select {
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  padding: 3px 6px;
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  height: 22px;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+  border-color: var(--border-focus);
+  background-color: #161616;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent-blue);
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  cursor: pointer;
+}
+
+input[type="range"] {
+  accent-color: var(--accent-blue);
+  cursor: pointer;
+  height: 4px;
+}
+
+/* モーダルダイアログ */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.modal-dialog {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popup);
+  min-width: 400px;
+  max-width: 90vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-header);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.01em;
+}
+
+.modal-content {
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.modal-footer {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface-header);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 拡張スロット表示（控えめな技術的表記） */
+.ext-slot-box {
+  border: 1px solid var(--border-control);
+  background-color: #292929;
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin: 10px;
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+.ext-slot-box .ext-title {
+  color: #cbb0d8;
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-xs);
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-panel);
+}
+
+.ext-slot-box .ext-desc {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.55;
+}

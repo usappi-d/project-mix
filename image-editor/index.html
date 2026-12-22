@@ -1,0 +1,180 @@
+<!-- index.html -->
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project-Mix - Image Editor</title>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/panels.css" />
+</head>
+<body class="theme-dark">
+  <div id="app-root">
+    <header id="menu-bar" role="menubar" aria-label="メインメニュー">
+      <div class="app-brand" title="Project-Mix Image Editor">
+        <span class="brand-badge">Pm</span>
+      </div>
+      <nav id="menu-items" class="menu-items"></nav>
+      <div class="menu-bar-right">
+        <button id="btn-lang-toggle" class="chip-btn" type="button" title="UI言語を切り替え (JA / EN)">JA / EN</button>
+        <button id="btn-sync-assets" class="chip-btn" type="button" title="現在の合成画像を window.projectAssets へ登録">
+          <span class="dot-indicator"></span>
+          <span>アセット連携</span>
+        </button>
+        <span id="ext-slot-badge" class="ext-badge" title="ネイティブ/AI拡張機能はプラグインスロット待機中">拡張スロット: 待機</span>
+      </div>
+    </header>
+
+    <section id="option-bar" aria-label="ツールオプション"></section>
+
+    <main id="workspace">
+      <aside id="tool-bar" aria-label="ツールバー"></aside>
+
+      <section id="center-area">
+        <div id="document-tabs" role="tablist" aria-label="開いているドキュメント"></div>
+
+        <div id="viewport-container">
+          <div id="ruler-corner" class="ruler-corner hidden">px</div>
+          <canvas id="ruler-top" class="ruler ruler-top hidden"></canvas>
+          <canvas id="ruler-left" class="ruler ruler-left hidden"></canvas>
+
+          <div id="canvas-stage">
+            <canvas id="main-canvas"></canvas>
+
+            <div id="empty-state" class="empty-state hidden">
+              <div class="empty-card">
+                <h2>Project-Mix Image Editor</h2>
+                <p>新規ドキュメントを作成するか、画像・プロジェクト (.pfproj) をドラッグ＆ドロップしてください。</p>
+                <div class="empty-actions">
+                  <button id="btn-empty-new" class="btn-primary" type="button">新規作成 (Ctrl+N)</button>
+                  <button id="btn-empty-open" class="btn-secondary" type="button">開く (Ctrl+O)</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="drop-overlay" class="drop-overlay hidden">
+              <div class="drop-message">ここに画像または .pfproj をドロップして開く</div>
+            </div>
+
+            <div id="context-task-bar" class="context-task-bar">
+              <span class="ctb-label" id="ctb-mode-label">ビューポート</span>
+              <button class="ctb-btn" type="button" data-action="fit-screen" title="画面サイズに合わせる (Ctrl+0)">全体表示</button>
+              <button class="ctb-btn" type="button" data-action="actual-size" title="100%表示 (Ctrl+1)">100%</button>
+              <button class="ctb-btn" type="button" data-action="mirror-view" title="表示を左右反転してデッサン確認 (非破壊)">左右反転</button>
+              <button class="ctb-btn" type="button" data-action="reset-rotation" title="回転を0°に戻す">回転リセット</button>
+              <span class="ctb-divider"></span>
+              <button class="ctb-btn" type="button" data-action="free-transform" title="自由変形 (Ctrl+T)">自由変形</button>
+              <button class="ctb-btn" type="button" data-action="select-deselect" title="選択を解除 (Ctrl+D)">選択解除</button>
+              <button class="ctb-btn ctb-ext" type="button" data-action="ext-gen-fill" title="AI生成塗りつぶし（拡張スロット）">生成塗りつぶし [拡張]</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="right-splitter" class="splitter-vertical" title="ドラッグしてパネル幅を調整"></div>
+
+      <aside id="right-dock" aria-label="パネルドック">
+        <div class="panel-group" data-group="top">
+          <div class="panel-tabs">
+            <button class="panel-tab active" type="button" data-panel="navigator">ナビゲーター</button>
+            <button class="panel-tab" type="button" data-panel="color">カラー</button>
+            <button class="panel-tab" type="button" data-panel="histogram">ヒストグラム</button>
+            <button class="panel-tab" type="button" data-panel="info">情報</button>
+            <button class="panel-tab" type="button" data-panel="ext-adjustments">色調補正</button>
+          </div>
+          <div class="panel-bodies">
+            <div id="panel-navigator" class="panel-body active"></div>
+            <div id="panel-color" class="panel-body"></div>
+            <div id="panel-histogram" class="panel-body"></div>
+            <div id="panel-info" class="panel-body"></div>
+            <div id="panel-ext-adjustments" class="panel-body"></div>
+          </div>
+        </div>
+
+        <div class="splitter-horizontal" data-split="top-bottom"></div>
+
+        <div class="panel-group panel-group-grow" data-group="bottom">
+          <div class="panel-tabs">
+            <button class="panel-tab active" type="button" data-panel="layers">レイヤー</button>
+            <button class="panel-tab" type="button" data-panel="history">ヒストリー</button>
+            <button class="panel-tab" type="button" data-panel="actions">アクション</button>
+            <button class="panel-tab" type="button" data-panel="ext-channels">チャンネル[拡張]</button>
+            <button class="panel-tab" type="button" data-panel="ext-timeline">統合アセット</button>
+          </div>
+          <div class="panel-bodies">
+            <div id="panel-layers" class="panel-body active"></div>
+            <div id="panel-history" class="panel-body"></div>
+            <div id="panel-actions" class="panel-body"></div>
+            <div id="panel-ext-channels" class="panel-body"></div>
+            <div id="panel-ext-timeline" class="panel-body"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer id="status-bar">
+      <div class="status-left">
+        <div class="zoom-control">
+          <input id="status-zoom-input" type="text" value="100%" title="ズーム倍率を入力してEnter" />
+        </div>
+        <span class="status-sep">|</span>
+        <span id="status-doc-info" class="status-text" title="クリックで表示情報を切替">ドキュメントなし</span>
+        <span class="status-sep">|</span>
+        <span id="status-cursor-info" class="status-text">X: 0 px  Y: 0 px</span>
+      </div>
+      <div class="status-right">
+        <span id="status-rotation-info" class="status-text">角度: 0°</span>
+        <span class="status-sep">|</span>
+        <span id="status-assets-count" class="status-text" title="window.projectAssets 登録数">共通アセット: 0件</span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div id="modal-dialog" class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">ダイアログ</h3>
+        <button id="modal-close" class="icon-btn" type="button" title="閉じる">x</button>
+      </div>
+      <div id="modal-content" class="modal-content"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <input id="hidden-file-input" type="file" accept="image/*,.pfproj,.json" multiple class="hidden" />
+  <input id="hidden-batch-input" type="file" accept="image/*" multiple class="hidden" />
+
+  <script defer src="js/core/namespace.js"></script>
+  <script defer src="js/core/i18n.js"></script>
+  <script defer src="js/core/state.js"></script>
+  <script defer src="js/core/history.js"></script>
+  <script defer src="js/filters/registry.js"></script>
+  <script defer src="js/adjustments/registry.js"></script>
+  <script defer src="js/styles/registry.js"></script>
+  <script defer src="js/tools/transform-crop.js"></script>
+  <script defer src="js/tools/vector-engine.js"></script>
+  <script defer src="js/tools/text-engine.js"></script>
+  <script defer src="js/tools/measure-guides.js"></script>
+  <script defer src="js/core/renderer.js"></script>
+  <script defer src="js/core/assets-api.js"></script>
+
+  <script defer src="js/tools/paint-engine.js"></script>
+  <script defer src="js/tools/retouch-engine.js"></script>
+  <script defer src="js/tools/actions-engine.js"></script>
+  <script defer src="js/tools/tool-manager.js"></script>
+  <script defer src="js/io/file-io.js"></script>
+
+  <script defer src="js/ui/menubar.js"></script>
+  <script defer src="js/ui/color-grading.js"></script>
+  <script defer src="js/ui/dialogs.js"></script>
+  <script defer src="js/ui/export-dialog.js"></script>
+  <script defer src="js/ui/color-panels.js"></script>
+  <script defer src="js/ui/toolbar.js"></script>
+  <script defer src="js/ui/optionbar.js"></script>
+  <script defer src="js/ui/panels.js"></script>
+  <script defer src="js/ui/statusbar.js"></script>
+
+  <script defer src="js/app.js"></script>
+</body>
+</html>

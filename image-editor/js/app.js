@@ -1,0 +1,235 @@
+// js/app.js
+(function (global) {
+  'use strict';
+
+  const PE = global.PhotoEditor;
+  const { Events, Utils } = PE;
+
+  class Application {
+    constructor() {
+      this.tabsEl = null;
+      this.emptyStateEl = null;
+      this.contextTaskBarEl = null;
+    }
+
+    init() {
+      this.tabsEl = document.getElementById('document-tabs');
+      this.emptyStateEl = document.getElementById('empty-state');
+      this.contextTaskBarEl = document.getElementById('context-task-bar');
+
+      PE.Paint?.ensureDefaults?.();
+      PE.Crop?.ensureOptions?.();
+
+      PE.Renderer.init();
+      PE.Tools.init();
+      PE.FileIO.init();
+      PE.Actions?.init?.();
+
+      PE.UI.MenuBar.init();
+      PE.UI.Toolbar.init();
+      PE.UI.OptionBar.init();
+      PE.UI.Panels.init();
+      PE.UI.StatusBar.init();
+
+      PE.I18n?.init?.();
+      PE.Preferences?.applyAll?.();
+
+      this._bindGlobalControls();
+      this._bindShortcuts();
+
+      Events.on('document:created', () => this.renderDocumentTabs());
+      Events.on('document:activated', () => this.renderDocumentTabs());
+      Events.on('document:closed', () => this.renderDocumentTabs());
+      Events.on('layers:changed', () => this.renderDocumentTabs());
+      Events.on('viewport:changed', () => this._syncMirrorButtonState());
+      Events.on('language:changed', () => this._syncLangButton());
+
+      this._syncLangButton();
+      this._createInitialDocument();
+    }
+
+    _createInitialDocument() {
+      const doc = PE.State.createDocument({
+        name: 'サンプルキャンバス',
+        width: 1280,
+        height: 720,
+        resolution: 72,
+        backgroundType: 'white'
+      });
+
+      PE.State.addLayer(doc, {
+        name: 'サンプル図形',
+        width: 420,
+        height: 280,
+        x: 430,
+        y: 220,
+        skipHistory: true,
+        drawCallback: (ctx) => {
+          const grad = ctx.createLinearGradient(0, 0, 420, 280);
+          grad.addColorStop(0, '#3574b8');
+          grad.addColorStop(1, '#1e3f66');
+          ctx.fillStyle = grad;
+          ctx.fillRect(20, 20, 380, 240);
+          ctx.strokeStyle = '#e2e2e2';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(20, 20, 380, 240);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(210, 140, 64, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      if (PE.History) PE.History.initDocument(doc, '開く / 初期ドキュメント');
+      setTimeout(() => PE.Renderer.fitToScreen(doc), 20);
+    }
+
+    _syncMirrorButtonState() {
+      const doc = PE.State.getActiveDocument();
+      const btn = document.querySelector('#context-task-bar [data-action="mirror-view"]');
+      if (!btn) return;
+      const on = !!(doc && doc.viewport && doc.viewport.mirrorX);
+      btn.style.backgroundColor = on ? 'var(--accent-blue)' : '';
+      btn.style.borderColor = on ? 'var(--accent-blue-border)' : '';
+      btn.style.color = on ? '#ffffff' : '';
+    }
+
+    _syncLangButton() {
+      const btn = document.getElementById('btn-lang-toggle');
+      if (!btn || !PE.I18n) return;
+      btn.textContent = PE.I18n.lang === 'en' ? 'EN / JA' : 'JA / EN';
+    }
+
+    _bindGlobalControls() {
+      document.getElementById('btn-empty-new')?.addEventListener('click', () => PE.UI.MenuBar.openNewDocumentModal());
+      document.getElementById('btn-empty-open')?.addEventListener('click', () => document.getElementById('hidden-file-input')?.click());
+      document.getElementById('btn-lang-toggle')?.addEventListener('click', () => {
+        if (!PE.I18n) return;
+        PE.I18n.setLanguage(PE.I18n.lang === 'ja' ? 'en' : 'ja');
+      });
+      document.getElementById('btn-sync-assets')?.addEventListener('click', () => {
+        if (!global.projectAssets) return;
+        const res = global.projectAssets.syncActiveDocument();
+        Events.emit('status:notice', { message: res ? `共通アセットへ登録しました (${res.name})` : '登録対象のドキュメントがありません。' });
+      });
+    }
+
+    renderDocumentTabs() {
+      const docs = PE.State.documents, activeId = PE.State.activeDocId;
+      this.emptyStateEl?.classList.toggle('hidden', docs.length > 0);
+      this.contextTaskBarEl?.classList.toggle('hidden', docs.length === 0);
+      this._syncMirrorButtonState();
+      if (!this.tabsEl) return;
+      this.tabsEl.innerHTML = '';
+
+      for (const doc of docs) {
+        const tab = document.createElement('div');
+        tab.className = 'doc-tab' + (doc.id === activeId ? ' active' : '');
+        tab.role = 'tab';
+        tab.title = `${doc.name} (${doc.width} x ${doc.height} px)`;
+        const title = document.createElement('span'); title.className = 'doc-tab-title';
+        title.textContent = `${doc.name}${doc.dirty ? ' *' : ''} @ ${Math.round(doc.viewport.zoom * 100)}%`;
+        const closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.className = 'doc-tab-close'; closeBtn.textContent = 'x';
+        closeBtn.addEventListener('click', (e) => { e.stopPropagation(); PE.State.closeDocument(doc.id); });
+        tab.append(title, closeBtn);
+        tab.addEventListener('click', () => PE.State.setActiveDocument(doc.id));
+        this.tabsEl.appendChild(tab);
+      }
+    }
+
+    _adjustBrushSize(delta, adjustHardness = false) {
+      const tool = PE.State.activeTool;
+      let targetCfg = null;
+      if (tool === 'brush') targetCfg = PE.State.toolOptions.brush;
+      else if (tool === 'pencil') targetCfg = PE.State.toolOptions.pencil;
+      else if (tool === 'eraser') targetCfg = PE.State.toolOptions.eraser;
+      else if (tool === 'clone-stamp') targetCfg = PE.State.toolOptions.cloneStamp;
+      else if (tool === 'spot-healing') targetCfg = PE.State.toolOptions.spotHealing;
+      else if (tool === 'dodge' || tool === 'burn') targetCfg = PE.State.toolOptions.dodgeBurn;
+      else if (tool === 'sponge') targetCfg = PE.State.toolOptions.sponge;
+      else if (tool === 'select-quick') {
+        const sel = PE.State.toolOptions.selection;
+        if (sel) { sel.quickBrushSize = Utils.clamp((sel.quickBrushSize || 20) + delta, 1, 500); Events.emit('tool:options-changed', { toolId: tool }); PE.Renderer.requestRender(); }
+        return;
+      }
+      if (!targetCfg) return;
+      if (adjustHardness && 'hardness' in targetCfg) {
+        targetCfg.hardness = Utils.clamp((targetCfg.hardness ?? 80) + (delta > 0 ? 10 : -10), 0, 100);
+      } else {
+        const cur = targetCfg.size || 10, step = cur >= 100 ? 10 : cur >= 30 ? 5 : 2;
+        targetCfg.size = Utils.clamp(cur + (delta > 0 ? step : -step), 1, 500);
+      }
+      Events.emit('tool:options-changed', { toolId: tool });
+      PE.Renderer.requestRender();
+    }
+
+    _bindShortcuts() {
+      global.addEventListener('keydown', (e) => {
+        const tag = e.target?.tagName?.toLowerCase() || '';
+        const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+        if (e.key === 'Escape') {
+          const modal = document.getElementById('modal-overlay');
+          if (modal && !modal.classList.contains('hidden')) { PE.UI.MenuBar.closeModal(); return; }
+          PE.Tools.cancelCurrentInteraction();
+          return;
+        }
+        if (isTyping) return;
+        if (e.code === 'Space') { e.preventDefault(); PE.Tools.setSpacePanning(true); return; }
+        if (e.key === 'Enter') { PE.Tools.confirmPolySession(); return; }
+
+        const mod = e.ctrlKey || e.metaKey, keyLower = e.key.toLowerCase(), doc = PE.State.getActiveDocument();
+
+        if (e.key === 'Backspace') {
+          if (e.altKey && doc && PE.UI.MenuBar) { e.preventDefault(); PE.UI.MenuBar._fillActiveLayer(PE.State.fgColor, '描画色で塗りつぶし'); return; }
+          if (mod && doc && PE.UI.MenuBar) { e.preventDefault(); PE.UI.MenuBar._fillActiveLayer(PE.State.bgColor, '背景色で塗りつぶし'); return; }
+          PE.Tools.popPolyPoint();
+          return;
+        }
+
+        if (e.altKey && !mod && keyLower === 'm') { e.preventDefault(); if (doc) PE.Renderer.toggleMirrorView(doc); return; }
+
+        if (mod) {
+          if (keyLower === 's' && e.shiftKey) { e.preventDefault(); if (doc) PE.ExportDialog?.open(doc); }
+          else if (keyLower === 's') { e.preventDefault(); if (doc) PE.FileIO?.saveProjectFile(doc); }
+          else if (keyLower === 'e' && e.shiftKey) { e.preventDefault(); if (doc) PE.ExportDialog?.open(doc); }
+          else if (e.altKey && keyLower === 'g') { e.preventDefault(); const l = PE.State.getActiveLayer(doc); if (doc && l) PE.CanvasOps?.toggleClippingMask(doc, l); }
+          else if (keyLower === 't') { e.preventDefault(); if (doc) PE.Transform?.start(doc); }
+          else if (keyLower === 'k') { e.preventDefault(); PE.UI.MenuBar.openPreferencesModal(); }
+          else if (keyLower === 'r') { e.preventDefault(); if (doc) PE.Guides?.toggleRulers(doc); }
+          else if (keyLower === 'n' && e.shiftKey) { e.preventDefault(); if (doc) PE.State.addLayer(doc); }
+          else if (keyLower === 'n') { e.preventDefault(); PE.UI.MenuBar.openNewDocumentModal(); }
+          else if (keyLower === 'o') { e.preventDefault(); document.getElementById('hidden-file-input')?.click(); }
+          else if (keyLower === 'w') { e.preventDefault(); if (doc) PE.State.closeDocument(doc.id); }
+          else if ((keyLower === 'z' && e.shiftKey) || keyLower === 'y') { e.preventDefault(); if (doc) PE.History.redo(doc); }
+          else if (keyLower === 'z') { e.preventDefault(); if (doc) PE.History.undo(doc); }
+          else if (keyLower === 'a') { e.preventDefault(); Events.emit('action:trigger', { action: 'select-all' }); }
+          else if (keyLower === 'd' && e.shiftKey) { e.preventDefault(); Events.emit('action:trigger', { action: 'select-reselect' }); }
+          else if (keyLower === 'd') { e.preventDefault(); Events.emit('action:trigger', { action: 'select-deselect' }); }
+          else if (keyLower === 'i' && e.shiftKey) { e.preventDefault(); Events.emit('action:trigger', { action: 'select-inverse' }); }
+          else if (keyLower === 'j') { e.preventDefault(); if (doc) PE.State.duplicateLayer(doc); }
+          else if (keyLower === 'g') { e.preventDefault(); Events.emit('action:trigger', { action: 'layer-group' }); }
+          else if (keyLower === 'f') { e.preventDefault(); if (doc && PE.Filters?.lastApplied) PE.Filters.applyToActiveLayer(PE.Filters.lastApplied.id, PE.Filters.lastApplied.params); }
+          else if (e.key === '0') { e.preventDefault(); if (doc) PE.Renderer.fitToScreen(doc); }
+          else if (e.key === '1') { e.preventDefault(); if (doc) PE.Renderer.actualSize(doc); }
+          else if (e.key === '+' || e.key === '=' || e.key === ';') { e.preventDefault(); if (doc) PE.Renderer.zoomAt(doc, doc.viewport.zoom * 1.25); }
+          else if (e.key === '-') { e.preventDefault(); if (doc) PE.Renderer.zoomAt(doc, doc.viewport.zoom / 1.25); }
+          else if (keyLower === 'h') { e.preventDefault(); if (doc) { doc.showExtras = !doc.showExtras; PE.Renderer.requestRender(); } }
+          return;
+        }
+
+        if (keyLower === '[' || keyLower === '{') { e.preventDefault(); this._adjustBrushSize(-1, e.shiftKey); return; }
+        if (keyLower === ']' || keyLower === '}') { e.preventDefault(); this._adjustBrushSize(1, e.shiftKey); return; }
+        if (keyLower === 'd') PE.State.resetColors();
+        else if (keyLower === 'x') PE.State.swapColors();
+        else if (keyLower === 'q') { PE.State.quickMaskMode = !PE.State.quickMaskMode; Events.emit('quickmask:changed', { active: !!PE.State.quickMaskMode }); PE.Renderer.requestRender(); }
+        else if (/^[a-z]$/.test(keyLower)) PE.UI.Toolbar.selectByShortcut(keyLower, e.shiftKey);
+      });
+
+      global.addEventListener('keyup', (e) => { if (e.code === 'Space') PE.Tools.setSpacePanning(false); });
+    }
+  }
+
+  PE.App = new Application();
+  document.addEventListener('DOMContentLoaded', () => PE.App.init());
+})(window);
