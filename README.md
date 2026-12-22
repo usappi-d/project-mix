@@ -1,4 +1,4 @@
-# PhotoForge Studio (project-mix)
+# project-mix
 
 [English](#english) | [日本語](#日本語)
 
