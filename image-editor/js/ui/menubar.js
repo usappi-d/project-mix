@@ -36,7 +36,10 @@
       this._renderTopLevel();
       this._bindModalEvents();
       document.addEventListener('pointerdown', this._boundDocDown);
-      Events.on('extension:slot-requested', ({ slot, source }) => this.showExtensionDialog(slot, source));
+      Events.on('extension:slot-requested', ({ slot, source }) => {
+        if (slot === 'ai' && PE.AIBridge) PE.AIBridge.openDialog(source);
+        else this.showExtensionDialog(slot, source);
+      });
       Events.on('language:changed', () => this._renderTopLevel());
       Events.on('action:trigger', (p) => { if (p?.action === 'select-and-mask') this.openSelectRefineModal(); });
     }
