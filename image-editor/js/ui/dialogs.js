@@ -32,63 +32,38 @@
       if (!def) return;
 
       const defaults = registry.getDefaultParams(itemId);
-      const params = { ...defaults };
+      const params = JSON.parse(JSON.stringify(defaults));
 
-      // リアルタイムプレビュー用の縮小ソース作成
-      const maxW = 340;
-      const maxH = 210;
+      const maxW = 360, maxH = 210;
       const scale = Math.min(1, maxW / Math.max(1, layer.width), maxH / Math.max(1, layer.height));
       const pw = Math.max(1, Math.round(layer.width * scale));
       const ph = Math.max(1, Math.round(layer.height * scale));
 
       const srcThumb = document.createElement('canvas');
-      srcThumb.width = pw;
-      srcThumb.height = ph;
+      srcThumb.width = pw; srcThumb.height = ph;
       srcThumb.getContext('2d').drawImage(layer.canvas, 0, 0, pw, ph);
 
       const container = document.createElement('div');
-      container.style.display = 'flex';
-      container.style.flexDirection = 'column';
-      container.style.gap = '12px';
-      container.style.minWidth = '380px';
+      container.style.cssText = 'display:flex;flex-direction:column;gap:12px;min-width:440px;';
 
-      // プレビュー表示枠
       const previewWrap = document.createElement('div');
-      previewWrap.style.display = 'flex';
-      previewWrap.style.flexDirection = 'column';
-      previewWrap.style.alignItems = 'center';
-      previewWrap.style.gap = '6px';
-      previewWrap.style.padding = '8px';
-      previewWrap.style.backgroundColor = 'var(--bg-input)';
-      previewWrap.style.border = '1px solid var(--border-panel)';
+      previewWrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;background:var(--bg-input);border:1px solid var(--border-panel);';
 
       const previewCanvas = document.createElement('canvas');
-      previewCanvas.width = pw;
-      previewCanvas.height = ph;
-      previewCanvas.style.maxWidth = '100%';
-      previewCanvas.style.border = '1px solid var(--border-control)';
+      previewCanvas.width = pw; previewCanvas.height = ph;
+      previewCanvas.style.cssText = 'max-width:100%;border:1px solid var(--border-control);';
 
       const prevCtrlRow = document.createElement('div');
-      prevCtrlRow.style.width = '100%';
-      prevCtrlRow.style.display = 'flex';
-      prevCtrlRow.style.justifyContent = 'space-between';
-      prevCtrlRow.style.alignItems = 'center';
-      prevCtrlRow.style.fontSize = '11px';
+      prevCtrlRow.style.cssText = 'width:100%;display:flex;justify-content:space-between;align-items:center;font-size:11px;';
 
       const prevChkLbl = document.createElement('label');
-      prevChkLbl.style.display = 'inline-flex';
-      prevChkLbl.style.alignItems = 'center';
-      prevChkLbl.style.gap = '6px';
-      prevChkLbl.style.cursor = 'pointer';
+      prevChkLbl.style.cssText = 'display:inline-flex;align-items:center;gap:6px;cursor:pointer;';
       const prevChk = document.createElement('input');
-      prevChk.type = 'checkbox';
-      prevChk.checked = true;
+      prevChk.type = 'checkbox'; prevChk.checked = true;
       prevChkLbl.append(prevChk, document.createTextNode('プレビュー (チェック解除で元画像と比較)'));
 
       const resetBtn = document.createElement('button');
-      resetBtn.type = 'button';
-      resetBtn.className = 'opt-btn';
-      resetBtn.textContent = '初期値に戻す';
+      resetBtn.type = 'button'; resetBtn.className = 'opt-btn'; resetBtn.textContent = '初期値に戻す';
 
       prevCtrlRow.append(prevChkLbl, resetBtn);
       previewWrap.append(previewCanvas, prevCtrlRow);
@@ -101,130 +76,87 @@
           pCtx.drawImage(srcThumb, 0, 0);
           return;
         }
-        if (isFilter) {
-          PE.Filters.renderFilterToCanvas(itemId, params, srcThumb, previewCanvas);
-        } else {
-          PE.Adjustments.renderPreview(itemId, params, srcThumb, previewCanvas);
-        }
+        if (isFilter) PE.Filters.renderFilterToCanvas(itemId, params, srcThumb, previewCanvas);
+        else PE.Adjustments.renderPreview(itemId, params, srcThumb, previewCanvas);
       };
 
       const schedulePreview = () => {
         clearTimeout(this._debounceId);
-        this._debounceId = setTimeout(updatePreview, 35);
+        this._debounceId = setTimeout(updatePreview, 30);
       };
 
       prevChk.addEventListener('change', updatePreview);
 
-      // パラメータコントロール生成
-      const form = document.createElement('div');
-      form.className = 'form-grid';
+      let customEditor = null;
       const controlSyncFns = [];
 
-      for (const p of def.params) {
-        const lbl = document.createElement('label');
-        lbl.textContent = p.label;
-        form.appendChild(lbl);
-
-        const ctrlWrap = document.createElement('div');
-        ctrlWrap.style.display = 'flex';
-        ctrlWrap.style.alignItems = 'center';
-        ctrlWrap.style.gap = '8px';
-
-        if (p.type === 'range') {
-          const rng = document.createElement('input');
-          rng.type = 'range';
-          rng.min = p.min;
-          rng.max = p.max;
-          rng.step = p.step;
-          rng.value = params[p.key];
-          rng.style.flex = '1';
-
-          const num = document.createElement('input');
-          num.type = 'number';
-          num.className = 'opt-num-sm';
-          num.min = p.min;
-          num.max = p.max;
-          num.step = p.step;
-          num.value = params[p.key];
-
-          rng.addEventListener('input', (e) => {
-            params[p.key] = parseFloat(e.target.value);
-            num.value = params[p.key];
-            schedulePreview();
-          });
-          num.addEventListener('change', (e) => {
-            const val = Utils.clamp(parseFloat(e.target.value) || 0, p.min, p.max);
-            params[p.key] = val;
-            num.value = val;
-            rng.value = val;
-            schedulePreview();
-          });
-
-          controlSyncFns.push(() => {
-            rng.value = params[p.key];
-            num.value = params[p.key];
-          });
-          ctrlWrap.append(rng, num);
-          if (p.unit) {
-            const u = document.createElement('span');
-            u.textContent = p.unit;
-            u.style.minWidth = '20px';
-            ctrlWrap.appendChild(u);
-          }
-        } else if (p.type === 'select') {
-          const sel = document.createElement('select');
-          sel.style.flex = '1';
-          for (const opt of p.options) {
-            const o = document.createElement('option');
-            o.value = opt.value;
-            o.textContent = opt.label;
-            if (opt.value === params[p.key]) o.selected = true;
-            sel.appendChild(o);
-          }
-          sel.addEventListener('change', (e) => {
-            params[p.key] = e.target.value;
-            schedulePreview();
-          });
-          controlSyncFns.push(() => { sel.value = params[p.key]; });
-          ctrlWrap.appendChild(sel);
-        } else if (p.type === 'checkbox') {
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.checked = !!params[p.key];
-          cb.addEventListener('change', (e) => {
-            params[p.key] = e.target.checked;
-            schedulePreview();
-          });
-          controlSyncFns.push(() => { cb.checked = !!params[p.key]; });
-          ctrlWrap.appendChild(cb);
-        } else if (p.type === 'color') {
-          const col = document.createElement('input');
-          col.type = 'color';
-          col.value = params[p.key];
-          col.addEventListener('input', (e) => {
-            params[p.key] = e.target.value;
-            schedulePreview();
-          });
-          controlSyncFns.push(() => { col.value = params[p.key]; });
-          ctrlWrap.appendChild(col);
+      // 特殊グラフィックUIの接続（トーンカーブグラフ / DaVinci 3ウェイホイール / レベルヒストグラム）
+      if (!isFilter && itemId === 'curves' && PE.ColorGrading) {
+        customEditor = PE.ColorGrading.createCurvesEditor(srcThumb, params, schedulePreview);
+        container.appendChild(customEditor);
+      } else if (!isFilter && itemId === 'color-grading' && PE.ColorGrading) {
+        customEditor = PE.ColorGrading.createThreeWayWheelsEditor(params, schedulePreview);
+        container.appendChild(customEditor);
+      } else {
+        if (!isFilter && itemId === 'levels' && PE.ColorGrading) {
+          container.appendChild(PE.ColorGrading.createLevelsHistogramBanner(srcThumb));
         }
 
-        form.appendChild(ctrlWrap);
+        const form = document.createElement('div');
+        form.className = 'form-grid';
+        for (const p of def.params) {
+          const lbl = document.createElement('label'); lbl.textContent = p.label;
+          form.appendChild(lbl);
+          const ctrlWrap = document.createElement('div');
+          ctrlWrap.style.cssText = 'display:flex;align-items:center;gap:8px;';
+
+          if (p.type === 'range') {
+            const rng = document.createElement('input');
+            rng.type = 'range'; rng.min = p.min; rng.max = p.max; rng.step = p.step; rng.value = params[p.key]; rng.style.flex = '1';
+            const num = document.createElement('input');
+            num.type = 'number'; num.className = 'opt-num-sm'; num.min = p.min; num.max = p.max; num.step = p.step; num.value = params[p.key];
+            rng.addEventListener('input', (e) => { params[p.key] = parseFloat(e.target.value); num.value = params[p.key]; schedulePreview(); });
+            num.addEventListener('change', (e) => { const v = Utils.clamp(parseFloat(e.target.value) || 0, p.min, p.max); params[p.key] = v; num.value = v; rng.value = v; schedulePreview(); });
+            controlSyncFns.push(() => { rng.value = params[p.key]; num.value = params[p.key]; });
+            ctrlWrap.append(rng, num);
+            if (p.unit) { const u = document.createElement('span'); u.textContent = p.unit; u.style.minWidth = '20px'; ctrlWrap.appendChild(u); }
+          } else if (p.type === 'select') {
+            const sel = document.createElement('select'); sel.style.flex = '1';
+            for (const opt of p.options) {
+              const o = document.createElement('option'); o.value = opt.value; o.textContent = opt.label;
+              if (opt.value === params[p.key]) o.selected = true;
+              sel.appendChild(o);
+            }
+            sel.addEventListener('change', (e) => { params[p.key] = e.target.value; schedulePreview(); });
+            controlSyncFns.push(() => { sel.value = params[p.key]; });
+            ctrlWrap.appendChild(sel);
+          } else if (p.type === 'checkbox') {
+            const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!params[p.key];
+            cb.addEventListener('change', (e) => { params[p.key] = e.target.checked; schedulePreview(); });
+            controlSyncFns.push(() => { cb.checked = !!params[p.key]; });
+            ctrlWrap.appendChild(cb);
+          } else if (p.type === 'color') {
+            const col = document.createElement('input'); col.type = 'color'; col.value = params[p.key];
+            col.addEventListener('input', (e) => { params[p.key] = e.target.value; schedulePreview(); });
+            controlSyncFns.push(() => { col.value = params[p.key]; });
+            ctrlWrap.appendChild(col);
+          }
+          form.appendChild(ctrlWrap);
+        }
+        container.appendChild(form);
       }
 
       resetBtn.addEventListener('click', () => {
-        Object.assign(params, defaults);
+        const fresh = JSON.parse(JSON.stringify(defaults));
+        Object.keys(fresh).forEach((k) => { params[k] = fresh[k]; });
         controlSyncFns.forEach((fn) => fn());
+        if (customEditor?.syncExternal) customEditor.syncExternal();
         updatePreview();
       });
 
-      container.appendChild(form);
       updatePreview();
 
-      const buttons = [
-        { label: 'キャンセル', className: 'btn-secondary', onClick: () => PE.UI.MenuBar.closeModal() }
-      ];
-
+      const buttons = [{ label: 'キャンセル', className: 'btn-secondary', onClick: () => PE.UI.MenuBar.closeModal() }];
       if (!isFilter) {
         buttons.push({
           label: '調整レイヤーとして作成 (非破壊)',
@@ -235,16 +167,12 @@
           }
         });
       }
-
       buttons.push({
         label: '適用 (OK)',
         className: 'btn-primary',
         onClick: () => {
-          if (isFilter) {
-            PE.Filters.applyToActiveLayer(itemId, params);
-          } else {
-            PE.Adjustments.applyToActiveLayer(itemId, params);
-          }
+          if (isFilter) PE.Filters.applyToActiveLayer(itemId, params);
+          else PE.Adjustments.applyToActiveLayer(itemId, params);
           PE.UI.MenuBar.closeModal();
         }
       });
@@ -254,14 +182,9 @@
 
     createAdjustmentLayer(doc, adjId, params, title) {
       if (!doc) return null;
-      const layer = PE.State.addLayer(doc, {
-        name: `調整: ${title}`,
-        width: 1,
-        height: 1,
-        skipHistory: true
-      });
+      const layer = PE.State.addLayer(doc, { name: `調整: ${title}`, width: 1, height: 1, skipHistory: true });
       layer.type = 'adjustment';
-      layer.adjustment = { id: adjId, params: { ...params } };
+      layer.adjustment = { id: adjId, params: JSON.parse(JSON.stringify(params)) };
       doc.dirty = true;
       if (PE.History) PE.History.push(doc, `調整レイヤー追加 (${title})`);
       Events.emit('layers:changed', { doc });
