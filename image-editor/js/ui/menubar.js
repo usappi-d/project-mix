@@ -148,8 +148,8 @@
           id: 'file', label: 'ファイル(F)',
           items: [
             { label: '新規...', shortcut: 'Ctrl+N', action: () => this.openNewDocumentModal() },
-            { label: '開く (画像 / .pfproj)...', shortcut: 'Ctrl+O', action: () => this._triggerFileOpen() },
-            { label: 'プロジェクトを保存 (.pfproj)', shortcut: 'Ctrl+S', disabled: !hasDoc, action: () => PE.FileIO?.saveProjectFile(doc) },
+            { label: '開く (画像 / .pmix)...', shortcut: 'Ctrl+O', action: () => this._triggerFileOpen() },
+            { label: 'プロジェクトを保存 (.pmix)', shortcut: 'Ctrl+S', disabled: !hasDoc, action: () => PE.FileIO?.saveProjectFile(doc) },
             { label: '閉じる', shortcut: 'Ctrl+W', disabled: !hasDoc, action: () => PE.State.closeDocument(doc.id) },
             { type: 'divider' },
             { label: `クイック書き出し (${qFmt.toUpperCase()})`, disabled: !hasDoc, action: () => this._exportFile(qFmt === 'jpeg' ? 'image/jpeg' : qFmt === 'webp' ? 'image/webp' : 'image/png', qFmt === 'jpeg' ? 'jpg' : qFmt) },
