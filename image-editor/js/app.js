@@ -1,15 +1,20 @@
-// js/app.js
+// image-editor/js/app.js
 (function (global) {
   'use strict';
 
   const PE = global.PhotoEditor;
   const { Events, Utils } = PE;
+  const IDB_NAME = 'projectmix_image_db';
+  const IDB_STORE = 'session';
+  const IDB_KEY = 'workspace_v1';
 
   class Application {
     constructor() {
       this.tabsEl = null;
       this.emptyStateEl = null;
       this.contextTaskBarEl = null;
+      this._sessionReady = false;
+      this._saveTimer = null;
     }
 
     init() {
@@ -36,16 +41,142 @@
 
       this._bindGlobalControls();
       this._bindShortcuts();
+      this._bindSessionAutoSave();
 
       Events.on('document:created', () => this.renderDocumentTabs());
       Events.on('document:activated', () => this.renderDocumentTabs());
       Events.on('document:closed', () => this.renderDocumentTabs());
       Events.on('layers:changed', () => this.renderDocumentTabs());
-      Events.on('viewport:changed', () => this._syncMirrorButtonState());
+      Events.on('viewport:changed', () => { this._syncMirrorButtonState(); this.renderDocumentTabs(); });
       Events.on('language:changed', () => this._syncLangButton());
 
       this._syncLangButton();
-      this._createInitialDocument();
+      this._restoreOrInit();
+    }
+
+    async _restoreOrInit() {
+      let restored = false;
+      try {
+        restored = await this._restoreSession();
+      } catch (err) {
+        console.warn('[SessionRestore]', err);
+      }
+      if (!restored) {
+        this._createInitialDocument();
+      }
+      this._sessionReady = true;
+      if (!restored) this._scheduleSessionSave(300);
+    }
+
+    _openSessionDB() {
+      return new Promise((resolve, reject) => {
+        if (!global.indexedDB) { reject(new Error('No IndexedDB')); return; }
+        const req = global.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async _readSessionRecord() {
+      const db = await this._openSessionDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+        tx.oncomplete = () => db.close();
+      });
+    }
+
+    async _writeSessionRecord(record) {
+      const db = await this._openSessionDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(record, IDB_KEY);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onerror = () => { db.close(); reject(tx.error); };
+      });
+    }
+
+    async _restoreSession() {
+      const record = await this._readSessionRecord();
+      if (!record || !Array.isArray(record.documents)) return false;
+
+      if (record.documents.length === 0) {
+        this.renderDocumentTabs();
+        Events.emit('document:activated', { doc: null });
+        return true;
+      }
+
+      for (const docData of record.documents) {
+        await PE.FileIO.restoreDocumentData(docData, {
+          preserveId: true,
+          activate: false,
+          keepDirty: true,
+          historyLabel: '前回セッション復元'
+        });
+      }
+
+      const targetId = record.activeDocId && PE.State.documents.some((d) => d.id === record.activeDocId)
+        ? record.activeDocId
+        : PE.State.documents[0]?.id || null;
+
+      if (targetId) PE.State.setActiveDocument(targetId);
+      const activeDoc = PE.State.getActiveDocument();
+      if (activeDoc && PE.Guides) PE.Guides.syncRulerVisibility(activeDoc);
+      this.renderDocumentTabs();
+      PE.Renderer.requestRender();
+      return true;
+    }
+
+    _bindSessionAutoSave() {
+      const saveSoon = (delay = 500) => {
+        if (!this._sessionReady) return;
+        this._scheduleSessionSave(delay);
+      };
+      Events.on('layers:changed', () => saveSoon(450));
+      Events.on('history:changed', () => saveSoon(450));
+      Events.on('document:created', () => saveSoon(400));
+      Events.on('document:activated', () => saveSoon(400));
+      Events.on('document:closed', () => saveSoon(200));
+      Events.on('paths:changed', () => saveSoon(500));
+      Events.on('viewport:changed', () => saveSoon(700));
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && this._sessionReady) {
+          this.saveSessionNow();
+        }
+      });
+      global.addEventListener('pagehide', () => {
+        if (this._sessionReady) this.saveSessionNow();
+      });
+    }
+
+    _scheduleSessionSave(delayMs = 500) {
+      clearTimeout(this._saveTimer);
+      this._saveTimer = setTimeout(() => {
+        this._saveTimer = null;
+        this.saveSessionNow();
+      }, delayMs);
+    }
+
+    async saveSessionNow() {
+      if (!this._sessionReady || !PE.FileIO) return;
+      try {
+        const docs = PE.State.documents.map((d) => PE.FileIO.serializeDocument(d)).filter(Boolean);
+        await this._writeSessionRecord({
+          version: 1,
+          savedAt: Date.now(),
+          activeDocId: PE.State.activeDocId,
+          documents: docs
+        });
+      } catch (err) {
+        console.warn('[SessionSave]', err);
+      }
     }
 
     _createInitialDocument() {

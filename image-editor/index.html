@@ -5,17 +5,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Project-Mix - Image Editor</title>
-  <link rel="icon" type="image/png" href="assets/pm-logo.png?v=4" />
-  <link rel="stylesheet" href="css/theme.css?v=4" />
-  <link rel="stylesheet" href="css/layout.css?v=4" />
-  <link rel="stylesheet" href="css/panels.css?v=4" />
+  <link rel="icon" type="image/png" href="assets/pm-logo.png?v=5" />
+  <link rel="stylesheet" href="css/theme.css?v=5" />
+  <link rel="stylesheet" href="css/layout.css?v=5" />
+  <link rel="stylesheet" href="css/panels.css?v=5" />
 </head>
 <body class="theme-dark">
   <div id="app-root">
     <header id="menu-bar" role="menubar" aria-label="メインメニュー">
       <div class="app-brand" title="Project-Mix Image Editor">
         <span class="brand-badge">
-          <img src="assets/pm-logo.png?v=4" alt="Pm" class="brand-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+          <img src="assets/pm-logo.png?v=5" alt="Pm" class="brand-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
           <span class="brand-logo-fallback" style="display:none;">Pm</span>
         </span>
       </div>
@@ -49,7 +49,7 @@
             <div id="empty-state" class="empty-state hidden">
               <div class="empty-card">
                 <h2>Project-Mix Image Editor</h2>
-                <p>新規ドキュメントを作成するか、画像・プロジェクト (.pfproj) をドラッグ＆ドロップしてください。</p>
+                <p>新規ドキュメントを作成するか、画像・プロジェクト (.pmix) をドラッグ＆ドロップしてください。</p>
                 <div class="empty-actions">
                   <button id="btn-empty-new" class="btn-primary" type="button">新規作成 (Ctrl+N)</button>
                   <button id="btn-empty-open" class="btn-secondary" type="button">開く (Ctrl+O)</button>
@@ -58,7 +58,7 @@
             </div>
 
             <div id="drop-overlay" class="drop-overlay hidden">
-              <div class="drop-message">ここに画像または .pfproj をドロップして開く</div>
+              <div class="drop-message">ここに画像または .pmix をドロップして開く</div>
             </div>
 
             <div id="context-task-bar" class="context-task-bar">
@@ -146,40 +146,40 @@
     </div>
   </div>
 
-  <input id="hidden-file-input" type="file" accept="image/*,.pfproj,.json" multiple class="hidden" />
+  <input id="hidden-file-input" type="file" accept="image/*,.pmix,.pfproj,.json" multiple class="hidden" />
   <input id="hidden-batch-input" type="file" accept="image/*" multiple class="hidden" />
 
-  <script defer src="js/core/namespace.js?v=4"></script>
-  <script defer src="js/core/i18n.js?v=4"></script>
-  <script defer src="js/core/state.js?v=4"></script>
-  <script defer src="js/core/history.js?v=4"></script>
-  <script defer src="js/filters/registry.js?v=4"></script>
-  <script defer src="js/adjustments/registry.js?v=4"></script>
-  <script defer src="js/styles/registry.js?v=4"></script>
-  <script defer src="js/tools/transform-crop.js?v=4"></script>
-  <script defer src="js/tools/vector-engine.js?v=4"></script>
-  <script defer src="js/tools/text-engine.js?v=4"></script>
-  <script defer src="js/tools/measure-guides.js?v=4"></script>
-  <script defer src="js/core/renderer.js?v=4"></script>
-  <script defer src="js/core/assets-api.js?v=4"></script>
-  <script defer src="js/core/ai-bridge.js?v=4"></script>
+  <script defer src="js/core/namespace.js?v=5"></script>
+  <script defer src="js/core/i18n.js?v=5"></script>
+  <script defer src="js/core/state.js?v=5"></script>
+  <script defer src="js/core/history.js?v=5"></script>
+  <script defer src="js/filters/registry.js?v=5"></script>
+  <script defer src="js/adjustments/registry.js?v=5"></script>
+  <script defer src="js/styles/registry.js?v=5"></script>
+  <script defer src="js/tools/transform-crop.js?v=5"></script>
+  <script defer src="js/tools/vector-engine.js?v=5"></script>
+  <script defer src="js/tools/text-engine.js?v=5"></script>
+  <script defer src="js/tools/measure-guides.js?v=5"></script>
+  <script defer src="js/core/renderer.js?v=5"></script>
+  <script defer src="js/core/assets-api.js?v=5"></script>
+  <script defer src="js/core/ai-bridge.js?v=5"></script>
 
-  <script defer src="js/tools/paint-engine.js?v=4"></script>
-  <script defer src="js/tools/retouch-engine.js?v=4"></script>
-  <script defer src="js/tools/actions-engine.js?v=4"></script>
-  <script defer src="js/tools/tool-manager.js?v=4"></script>
-  <script defer src="js/io/file-io.js?v=4"></script>
+  <script defer src="js/tools/paint-engine.js?v=5"></script>
+  <script defer src="js/tools/retouch-engine.js?v=5"></script>
+  <script defer src="js/tools/actions-engine.js?v=5"></script>
+  <script defer src="js/tools/tool-manager.js?v=5"></script>
+  <script defer src="js/io/file-io.js?v=5"></script>
 
-  <script defer src="js/ui/menubar.js?v=4"></script>
-  <script defer src="js/ui/color-grading.js?v=4"></script>
-  <script defer src="js/ui/dialogs.js?v=4"></script>
-  <script defer src="js/ui/export-dialog.js?v=4"></script>
-  <script defer src="js/ui/color-panels.js?v=4"></script>
-  <script defer src="js/ui/toolbar.js?v=4"></script>
-  <script defer src="js/ui/optionbar.js?v=4"></script>
-  <script defer src="js/ui/panels.js?v=4"></script>
-  <script defer src="js/ui/statusbar.js?v=4"></script>
+  <script defer src="js/ui/menubar.js?v=5"></script>
+  <script defer src="js/ui/color-grading.js?v=5"></script>
+  <script defer src="js/ui/dialogs.js?v=5"></script>
+  <script defer src="js/ui/export-dialog.js?v=5"></script>
+  <script defer src="js/ui/color-panels.js?v=5"></script>
+  <script defer src="js/ui/toolbar.js?v=5"></script>
+  <script defer src="js/ui/optionbar.js?v=5"></script>
+  <script defer src="js/ui/panels.js?v=5"></script>
+  <script defer src="js/ui/statusbar.js?v=5"></script>
 
-  <script defer src="js/app.js?v=4"></script>
+  <script defer src="js/app.js?v=5"></script>
 </body>
 </html>

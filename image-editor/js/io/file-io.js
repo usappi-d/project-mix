@@ -1,4 +1,4 @@
-// js/io/file-io.js
+// image-editor/js/io/file-io.js
 (function (global) {
   'use strict';
 
@@ -63,7 +63,7 @@
     async openFiles(fileList) {
       for (const file of Array.from(fileList)) {
         const lower = file.name.toLowerCase();
-        if (lower.endsWith('.pfproj') || lower.endsWith('.json')) {
+        if (lower.endsWith('.pmix') || lower.endsWith('.pfproj') || lower.endsWith('.json')) {
           await this.loadProjectFile(file);
         } else if (file.type.startsWith('image/')) {
           await this.loadImageFile(file);
@@ -100,58 +100,168 @@
       });
     }
 
+    serializeDocument(doc) {
+      if (!doc) return null;
+      return {
+        id: doc.id,
+        name: doc.name,
+        width: doc.width,
+        height: doc.height,
+        resolution: doc.resolution,
+        colorMode: doc.colorMode,
+        bitDepth: doc.bitDepth,
+        gridSize: doc.gridSize,
+        showGrid: !!doc.showGrid,
+        showGuides: doc.showGuides !== false,
+        lockGuides: !!doc.lockGuides,
+        snap: doc.snap !== false,
+        showRulers: !!doc.showRulers,
+        showExtras: doc.showExtras !== false,
+        guides: doc.guides || [],
+        paths: doc.paths || [],
+        activePathId: doc.activePathId || null,
+        activeLayerId: doc.activeLayerId,
+        editingMask: !!doc.editingMask,
+        dirty: !!doc.dirty,
+        viewport: doc.viewport ? { ...doc.viewport } : { zoom: 1, panX: 0, panY: 0, rotation: 0, mirrorX: false },
+        layers: doc.layers.map((l) => ({
+          id: l.id,
+          name: l.name,
+          type: l.type,
+          parentId: l.parentId || null,
+          expanded: l.expanded !== false,
+          visible: l.visible,
+          opacity: l.opacity,
+          blendMode: l.blendMode,
+          x: l.x,
+          y: l.y,
+          width: l.width,
+          height: l.height,
+          isBackground: !!l.isBackground,
+          clipped: !!l.clipped,
+          maskEnabled: l.maskEnabled !== false,
+          maskLinked: l.maskLinked !== false,
+          locked: l.locked || {},
+          colorLabel: l.colorLabel || 'none',
+          styles: l.styles || null,
+          textData: l.textData || null,
+          adjustment: l.adjustment || null,
+          imageDataUrl: l.type !== 'group' && l.type !== 'adjustment' ? l.canvas.toDataURL('image/png') : null,
+          maskDataUrl: l.maskCanvas ? l.maskCanvas.toDataURL('image/png') : null
+        }))
+      };
+    }
+
+    async restoreDocumentData(d, options = {}) {
+      if (!d) return null;
+      const restoredLayers = [];
+      for (const ld of d.layers || []) {
+        const layer = PE.State._createRasterLayer({
+          name: ld.name,
+          width: Math.max(1, ld.width || 1),
+          height: Math.max(1, ld.height || 1),
+          isBackground: !!ld.isBackground,
+          x: ld.x || 0,
+          y: ld.y || 0
+        });
+        layer.id = ld.id || Utils.uid('layer');
+        layer.type = ld.type || 'raster';
+        layer.parentId = ld.parentId || null;
+        layer.expanded = ld.expanded !== false;
+        layer.visible = ld.visible !== false;
+        layer.opacity = ld.opacity ?? 100;
+        layer.blendMode = ld.blendMode || 'source-over';
+        layer.clipped = !!ld.clipped;
+        layer.maskEnabled = ld.maskEnabled !== false;
+        layer.maskLinked = ld.maskLinked !== false;
+        layer.locked = { ...(ld.locked || {}) };
+        layer.colorLabel = ld.colorLabel || 'none';
+        layer.styles = ld.styles || null;
+        layer.textData = ld.textData || null;
+        layer.adjustment = ld.adjustment || null;
+
+        if (ld.imageDataUrl) {
+          const img = await this._loadDataUrl(ld.imageDataUrl);
+          if (img) layer.canvas.getContext('2d').drawImage(img, 0, 0);
+        }
+        if (ld.maskDataUrl) {
+          const mImg = await this._loadDataUrl(ld.maskDataUrl);
+          if (mImg) {
+            const mc = document.createElement('canvas');
+            mc.width = layer.width; mc.height = layer.height;
+            mc.getContext('2d').drawImage(mImg, 0, 0);
+            layer.maskCanvas = mc;
+          }
+        }
+        restoredLayers.push(layer);
+      }
+
+      if (restoredLayers.length === 0) {
+        restoredLayers.push(PE.State._createRasterLayer({
+          name: '背景',
+          width: d.width || 1280,
+          height: d.height || 720,
+          isBackground: true
+        }));
+      }
+
+      const docId = options.preserveId && d.id ? d.id : Utils.uid('doc');
+      const doc = {
+        id: docId,
+        name: d.name || '名称未設定',
+        width: d.width || 1280,
+        height: d.height || 720,
+        resolution: d.resolution || 72,
+        colorMode: d.colorMode || 'RGB',
+        bitDepth: d.bitDepth || 8,
+        layers: restoredLayers,
+        activeLayerId: d.activeLayerId || restoredLayers[restoredLayers.length - 1]?.id || null,
+        editingMask: !!d.editingMask,
+        viewport: { zoom: 1, panX: 0, panY: 0, rotation: 0, mirrorX: false, ...(d.viewport || {}) },
+        showGrid: !!d.showGrid,
+        gridSize: d.gridSize || 32,
+        showGuides: d.showGuides !== false,
+        lockGuides: !!d.lockGuides,
+        snap: d.snap !== false,
+        guides: d.guides || [],
+        paths: d.paths || [],
+        activePathId: d.activePathId || null,
+        showRulers: !!d.showRulers,
+        showExtras: d.showExtras !== false,
+        dirty: !!options.keepDirty && !!d.dirty,
+        history: { entries: [], index: -1 }
+      };
+
+      PE.State.documents.push(doc);
+      if (options.activate !== false) PE.State.activeDocId = doc.id;
+
+      if (PE.History) {
+        PE.History.initDocument(doc, options.historyLabel || '復元');
+      }
+
+      Events.emit('document:created', { doc });
+      if (options.activate !== false) Events.emit('document:activated', { doc });
+      Events.emit('layers:changed', { doc });
+      return doc;
+    }
+
     /**
-     * .pfproj 独自プロジェクトファイル保存（非破壊全データ保持）
+     * .pmix 独自プロジェクトファイル保存（非破壊全データ保持）
      */
     saveProjectFile(doc = PE.State.getActiveDocument()) {
       if (!doc) return false;
       const payload = {
-        format: 'PhotoForgeProject',
-        version: 1,
+        format: 'ProjectMixProject',
+        version: 2,
         savedAt: new Date().toISOString(),
-        document: {
-          name: doc.name,
-          width: doc.width,
-          height: doc.height,
-          resolution: doc.resolution,
-          colorMode: doc.colorMode,
-          bitDepth: doc.bitDepth,
-          gridSize: doc.gridSize,
-          guides: doc.guides || [],
-          paths: doc.paths || [],
-          activeLayerId: doc.activeLayerId,
-          layers: doc.layers.map((l) => ({
-            id: l.id,
-            name: l.name,
-            type: l.type,
-            parentId: l.parentId || null,
-            expanded: l.expanded !== false,
-            visible: l.visible,
-            opacity: l.opacity,
-            blendMode: l.blendMode,
-            x: l.x,
-            y: l.y,
-            width: l.width,
-            height: l.height,
-            isBackground: !!l.isBackground,
-            clipped: !!l.clipped,
-            maskEnabled: l.maskEnabled !== false,
-            maskLinked: l.maskLinked !== false,
-            locked: l.locked || {},
-            styles: l.styles || null,
-            textData: l.textData || null,
-            adjustment: l.adjustment || null,
-            imageDataUrl: l.type !== 'group' && l.type !== 'adjustment' ? l.canvas.toDataURL('image/png') : null,
-            maskDataUrl: l.maskCanvas ? l.maskCanvas.toDataURL('image/png') : null
-          }))
-        }
+        document: this.serializeDocument(doc)
       };
 
       const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${doc.name}.pfproj`;
+      a.download = `${doc.name}.pmix`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -159,7 +269,7 @@
 
       doc.dirty = false;
       Events.emit('layers:changed', { doc });
-      Events.emit('status:notice', { message: `プロジェクトを保存しました: ${doc.name}.pfproj` });
+      Events.emit('status:notice', { message: `プロジェクトを保存しました: ${doc.name}.pmix` });
       return true;
     }
 
@@ -167,69 +277,19 @@
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        if (parsed.format !== 'PhotoForgeProject' || !parsed.document) {
+        const valid = parsed && (parsed.format === 'ProjectMixProject' || parsed.format === 'PhotoForgeProject') && parsed.document;
+        if (!valid) {
           Events.emit('status:notice', { message: `無効なプロジェクトファイルです: ${file.name}` });
           return null;
         }
-        const d = parsed.document;
-        const restoredLayers = [];
-        for (const ld of d.layers || []) {
-          const layer = PE.State._createRasterLayer({
-            name: ld.name,
-            width: Math.max(1, ld.width || 1),
-            height: Math.max(1, ld.height || 1),
-            isBackground: !!ld.isBackground,
-            x: ld.x || 0,
-            y: ld.y || 0
-          });
-          layer.id = ld.id || Utils.uid('layer');
-          layer.type = ld.type || 'raster';
-          layer.parentId = ld.parentId || null;
-          layer.expanded = ld.expanded !== false;
-          layer.visible = ld.visible !== false;
-          layer.opacity = ld.opacity ?? 100;
-          layer.blendMode = ld.blendMode || 'source-over';
-          layer.clipped = !!ld.clipped;
-          layer.maskEnabled = ld.maskEnabled !== false;
-          layer.maskLinked = ld.maskLinked !== false;
-          layer.locked = { ...(ld.locked || {}) };
-          layer.styles = ld.styles || null;
-          layer.textData = ld.textData || null;
-          layer.adjustment = ld.adjustment || null;
-
-          if (ld.imageDataUrl) {
-            const img = await this._loadDataUrl(ld.imageDataUrl);
-            if (img) layer.canvas.getContext('2d').drawImage(img, 0, 0);
-          }
-          if (ld.maskDataUrl) {
-            const mImg = await this._loadDataUrl(ld.maskDataUrl);
-            if (mImg) {
-              const mc = document.createElement('canvas');
-              mc.width = layer.width; mc.height = layer.height;
-              mc.getContext('2d').drawImage(mImg, 0, 0);
-              layer.maskCanvas = mc;
-            }
-          }
-          restoredLayers.push(layer);
-        }
-
-        const doc = PE.State.createDocument({
-          name: d.name || file.name.replace(/\.pfproj$/i, ''),
-          width: d.width || 1280,
-          height: d.height || 720,
-          resolution: d.resolution || 72
+        const d = { ...parsed.document, name: parsed.document.name || file.name.replace(/\.(pmix|pfproj)$/i, '') };
+        const doc = await this.restoreDocumentData(d, {
+          preserveId: false,
+          activate: true,
+          keepDirty: false,
+          historyLabel: `プロジェクトを開く (${file.name})`
         });
-        doc.layers = restoredLayers.length > 0 ? restoredLayers : doc.layers;
-        doc.activeLayerId = d.activeLayerId || doc.layers[doc.layers.length - 1]?.id || null;
-        doc.guides = d.guides || [];
-        doc.paths = d.paths || [];
-        doc.gridSize = d.gridSize || 32;
-        doc.dirty = false;
-
-        if (PE.History) PE.History.initDocument(doc, `プロジェクトを開く (${file.name})`);
-        Events.emit('document:activated', { doc });
-        Events.emit('layers:changed', { doc });
-        if (PE.Renderer) setTimeout(() => PE.Renderer.fitToScreen(doc), 0);
+        if (doc && PE.Renderer) setTimeout(() => PE.Renderer.fitToScreen(doc), 0);
         Events.emit('status:notice', { message: `プロジェクトを開きました: ${file.name}` });
         return doc;
       } catch (err) {
