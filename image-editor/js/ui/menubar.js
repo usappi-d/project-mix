@@ -1,4 +1,4 @@
-// js/ui/menubar.js
+// image-editor/js/ui/menubar.js
 (function (global) {
   'use strict';
 
@@ -11,6 +11,22 @@
       this.openMenuId = null;
       this.openDropdownEl = null;
       this._boundDocDown = this._onDocumentPointerDown.bind(this);
+    }
+
+    _t(str) {
+      if (!PE.I18n) return str;
+      const res = PE.I18n.translateText(str);
+      if (res === str && PE.I18n.lang === 'en') {
+        const extra = {
+          'キャンバスサイズ...': 'Canvas Size...',
+          'キャンバスサイズ': 'Canvas Size',
+          'キャンバスを水平に反転': 'Flip Canvas Horizontal',
+          'キャンバスを垂直に反転': 'Flip Canvas Vertical',
+          'キャンバス:': 'Background:'
+        };
+        if (extra[str]) return extra[str];
+      }
+      return res;
     }
 
     init() {
@@ -50,12 +66,20 @@
       }
     }
 
+    _toggleWorkspaceFlipped() {
+      if (!PE.Preferences) return;
+      PE.Preferences.data.workspaceFlipped = !PE.Preferences.data.workspaceFlipped;
+      PE.Preferences.save();
+      PE.Preferences.applyAll();
+    }
+
     _getMenuSchema() {
       const doc = PE.State.getActiveDocument();
       const layer = PE.State.getActiveLayer(doc);
       const hasDoc = !!doc;
       const hasLastFilter = !!(PE.Filters && PE.Filters.lastApplied);
       const qFmt = PE.Preferences?.data?.quickExportFormat || 'png';
+      const isFlipped = !!PE.Preferences?.data?.workspaceFlipped;
 
       const adjItems = (PE.Adjustments ? PE.Adjustments.list() : []).map((a) => ({
         label: a.label, disabled: !hasDoc, action: () => this._triggerAdjustment(a.id)
@@ -173,15 +197,15 @@
             { label: '色調補正', disabled: !hasDoc, children: adjItems },
             { type: 'divider' },
             { label: '画像解像度...', disabled: !hasDoc, action: () => this.openImageSizeModal(doc) },
-            { label: 'カンバスサイズ...', disabled: !hasDoc, action: () => this.openCanvasSizeModal(doc) },
+            { label: 'キャンバスサイズ...', disabled: !hasDoc, action: () => this.openCanvasSizeModal(doc) },
             {
               label: '画像の回転', disabled: !hasDoc,
               children: [
                 { label: '180°', action: () => this._rotateDocument(180) },
                 { label: '90° (時計回り)', action: () => this._rotateDocument(90) },
                 { label: '90° (反時計回り)', action: () => this._rotateDocument(-90) },
-                { label: 'カンバスを水平に反転', action: () => this._flipDocument(true, false) },
-                { label: 'カンバスを垂直に反転', action: () => this._flipDocument(false, true) }
+                { label: 'キャンバスを水平に反転', action: () => this._flipDocument(true, false) },
+                { label: 'キャンバスを垂直に反転', action: () => this._flipDocument(false, true) }
               ]
             }
           ]
@@ -276,6 +300,7 @@
             { label: 'オプションバー 表示/非表示', action: () => this._toggleBarVisibility('option-bar') },
             { label: '右パネルドック 表示/非表示', action: () => this._toggleBarVisibility('right-dock') },
             { label: '下部操作バー 表示/非表示', action: () => this._toggleBarVisibility('context-task-bar') },
+            { label: isFlipped ? 'ワークスペースを左右反転 [ON]' : 'ワークスペースを左右反転', action: () => this._toggleWorkspaceFlipped() },
             { type: 'divider' },
             { label: 'ワークスペースをリセット', action: () => { ['tool-bar', 'option-bar', 'right-dock', 'right-splitter', 'context-task-bar'].forEach((id) => document.getElementById(id)?.classList.remove('hidden')); Events.emit('workspace:reset'); } },
             { label: '環境設定...', shortcut: 'Ctrl+K', action: () => this.openPreferencesModal() }
@@ -285,7 +310,7 @@
           id: 'help', label: 'ヘルプ(H)',
           items: [
             { label: '統合API仕様 (window.projectAssets)', action: () => this.showExtensionDialog('timeline3d', '統合API仕様') },
-            { label: 'PhotoForge Studio について', action: () => this._showAboutModal() }
+            { label: 'Project-Mix Image について', action: () => this._showAboutModal() }
           ]
         }
       ];
@@ -321,19 +346,27 @@
     openPreferencesModal() {
       if (!PE.Preferences) return;
       const p = PE.Preferences.data;
+      const isEn = PE.I18n?.lang === 'en';
       const wrap = document.createElement('div'); wrap.className = 'form-grid';
       wrap.innerHTML = `
         <label>UI言語 (Language):</label>
         <select id="pref-lang"><option value="ja" ${p.language === 'ja' ? 'selected' : ''}>日本語 (Japanese)</option><option value="en" ${p.language === 'en' ? 'selected' : ''}>English (英語)</option></select>
         <label>UIカラーテーマ:</label>
         <select id="pref-theme"><option value="dark" ${p.theme === 'dark' ? 'selected' : ''}>ダークグレー (標準)</option><option value="darker" ${p.theme === 'darker' ? 'selected' : ''}>ディープダーク (最暗)</option><option value="medium" ${p.theme === 'medium' ? 'selected' : ''}>ミディアムグレー (CS6風)</option></select>
+        <label>${isEn ? 'Toolbar Columns:' : 'ツールバー列数:'}</label>
+        <select id="pref-tbcols"><option value="1" ${p.toolBarCols !== 2 ? 'selected' : ''}>${isEn ? '1 Column' : '1列'}</option><option value="2" ${p.toolBarCols === 2 ? 'selected' : ''}>${isEn ? '2 Columns' : '2列'}</option></select>
+        <label>${isEn ? 'Flip Workspace:' : '左右反転レイアウト:'}</label>
+        <input id="pref-flip" type="checkbox" ${p.workspaceFlipped ? 'checked' : ''} />
         <label>最大ヒストリー保持数:</label><input id="pref-hist" type="number" min="10" max="200" value="${p.historyStates}" />
         <label>クイック書き出し形式:</label><select id="pref-exp"><option value="png" ${p.quickExportFormat === 'png' ? 'selected' : ''}>PNG</option><option value="jpeg" ${p.quickExportFormat === 'jpeg' ? 'selected' : ''}>JPEG</option><option value="webp" ${p.quickExportFormat === 'webp' ? 'selected' : ''}>WebP</option></select>
       `;
       this.openModal('環境設定', wrap, [
         { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
         { label: 'OK', className: 'btn-primary', onClick: () => {
-          p.language = wrap.querySelector('#pref-lang').value; p.theme = wrap.querySelector('#pref-theme').value;
+          p.language = wrap.querySelector('#pref-lang').value;
+          p.theme = wrap.querySelector('#pref-theme').value;
+          p.toolBarCols = wrap.querySelector('#pref-tbcols').value === '2' ? 2 : 1;
+          p.workspaceFlipped = wrap.querySelector('#pref-flip').checked;
           p.historyStates = Utils.clamp(parseInt(wrap.querySelector('#pref-hist').value, 10) || 50, 10, 200);
           p.quickExportFormat = wrap.querySelector('#pref-exp').value;
           PE.Preferences.save(); PE.Preferences.applyAll(); this.closeModal();
@@ -358,7 +391,7 @@
       for (const menu of this._getMenuSchema()) {
         const wrap = document.createElement('div'); wrap.className = 'menu-root-wrapper';
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'menu-root-btn';
-        btn.textContent = PE.I18n ? PE.I18n.translateText(menu.label) : menu.label; btn.dataset.menuId = menu.id;
+        btn.textContent = this._t(menu.label); btn.dataset.menuId = menu.id;
         btn.addEventListener('click', (e) => { e.stopPropagation(); if (this.openMenuId === menu.id) this.closeMenu(); else this._openMenu(menu.id, wrap); });
         btn.addEventListener('mouseenter', () => { if (this.openMenuId && this.openMenuId !== menu.id) this._openMenu(menu.id, wrap); });
         wrap.appendChild(btn); this.container.appendChild(wrap);
@@ -380,7 +413,7 @@
         if (item.type === 'divider') { const div = document.createElement('div'); div.className = 'menu-divider'; box.appendChild(div); continue; }
         const row = document.createElement('div'); row.className = 'menu-item-row';
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'menu-item-btn' + (item.isExt ? ' is-ext' : ''); btn.disabled = !!item.disabled;
-        const lbl = PE.I18n ? PE.I18n.translateText(item.label) : item.label;
+        const lbl = this._t(item.label);
         btn.innerHTML = `<span>${Utils.escapeHtml(lbl)}</span><span class="menu-item-shortcut">${Utils.escapeHtml(item.children ? '>' : (item.shortcut || ''))}</span>`;
         if (!item.children) btn.addEventListener('click', (e) => { e.stopPropagation(); if (!item.disabled) { this.closeMenu(); item.action?.(); } });
         else { btn.addEventListener('click', (e) => e.stopPropagation()); row.appendChild(this._buildDropdown(item.children, 'menu-submenu')); }
@@ -423,7 +456,7 @@
         b.addEventListener('click', () => { anchor = id; grid.querySelectorAll('button').forEach((x) => x.classList.remove('active')); b.classList.add('active'); });
         grid.appendChild(b);
       }
-      this.openModal('カンバスサイズ', wrap, [
+      this.openModal('キャンバスサイズ', wrap, [
         { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
         { label: 'OK', className: 'btn-primary', onClick: () => { PE.CanvasOps.resizeCanvas(doc, Utils.clamp(parseInt(wrap.querySelector('#cs-w').value, 10) || doc.width, 1, 16384), Utils.clamp(parseInt(wrap.querySelector('#cs-h').value, 10) || doc.height, 1, 16384), anchor, wrap.querySelector('#cs-fill').value); this.closeModal(); } }
       ]);
@@ -461,10 +494,7 @@
 
     _triggerLayerStyle(styleId) {
       const doc = PE.State.getActiveDocument(), layer = PE.State.getActiveLayer(doc);
-      if (!doc || !layer || !PE.Styles) {
-        Events.emit('status:notice', { message: 'js/styles/registry.js が読み込まれていません。' });
-        return;
-      }
+      if (!doc || !layer || !PE.Styles) return;
       const styles = PE.Styles.getLayerStyles(layer);
       if (styles[styleId] && !styles[styleId].enabled) {
         PE.Styles.updateStyle(doc, layer.id, styleId, { enabled: true }, false);
@@ -558,22 +588,24 @@
     openModal(title, bodyContent, buttons = []) {
       const overlay = document.getElementById('modal-overlay'), titleEl = document.getElementById('modal-title'), contentEl = document.getElementById('modal-content'), footerEl = document.getElementById('modal-footer');
       if (!overlay || !titleEl || !contentEl || !footerEl) return;
-      titleEl.textContent = title; contentEl.innerHTML = '';
+      titleEl.textContent = this._t(title); contentEl.innerHTML = '';
       if (typeof bodyContent === 'string') contentEl.innerHTML = bodyContent;
       else if (bodyContent instanceof HTMLElement) contentEl.appendChild(bodyContent);
       footerEl.innerHTML = '';
       for (const b of buttons) {
-        const btn = document.createElement('button'); btn.type = 'button'; btn.className = b.className || 'btn-secondary'; btn.textContent = b.label;
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = b.className || 'btn-secondary'; btn.textContent = this._t(b.label);
         btn.addEventListener('click', () => b.onClick?.()); footerEl.appendChild(btn);
       }
       overlay.classList.remove('hidden');
+      if (PE.I18n && PE.I18n.lang === 'en') PE.I18n.applyToDocument();
     }
 
     closeModal() { document.getElementById('modal-overlay')?.classList.add('hidden'); }
 
     openNewDocumentModal() {
+      const isEn = PE.I18n?.lang === 'en';
       const wrap = document.createElement('div'); wrap.className = 'form-grid';
-      wrap.innerHTML = `<label>プリセット:</label><select id="nd-preset"><option value="custom">カスタム</option>${Constants.DEFAULT_DOC_PRESETS.map((p) => `<option value="${p.id}">${Utils.escapeHtml(p.label)}</option>`).join('')}</select><label>ドキュメント名:</label><input id="nd-name" type="text" value="名称未設定-${PE.State.documents.length + 1}" /><label>幅 (px):</label><input id="nd-width" type="number" min="1" max="16384" value="1280" /><label>高さ (px):</label><input id="nd-height" type="number" min="1" max="16384" value="720" /><label>解像度 (ppi):</label><input id="nd-res" type="number" min="72" max="1200" value="72" /><label>カンバス:</label><select id="nd-bg"><option value="white">白</option><option value="black">黒</option><option value="transparent">透明</option></select>`;
+      wrap.innerHTML = `<label>プリセット:</label><select id="nd-preset"><option value="custom">カスタム</option>${Constants.DEFAULT_DOC_PRESETS.map((p) => `<option value="${p.id}">${Utils.escapeHtml(p.label)}</option>`).join('')}</select><label>ドキュメント名:</label><input id="nd-name" type="text" value="名称未設定-${PE.State.documents.length + 1}" /><label>幅 (px):</label><input id="nd-width" type="number" min="1" max="16384" value="1280" /><label>高さ (px):</label><input id="nd-height" type="number" min="1" max="16384" value="720" /><label>解像度 (ppi):</label><input id="nd-res" type="number" min="72" max="1200" value="72" /><label>${isEn ? 'Background:' : 'キャンバス:'}</label><select id="nd-bg"><option value="white">白</option><option value="black">黒</option><option value="transparent">透明</option></select>`;
       const wInp = wrap.querySelector('#nd-width'), hInp = wrap.querySelector('#nd-height'), rInp = wrap.querySelector('#nd-res');
       wrap.querySelector('#nd-preset').addEventListener('change', (e) => {
         const p = Constants.DEFAULT_DOC_PRESETS.find((x) => x.id === e.target.value);
@@ -590,11 +622,15 @@
 
     showExtensionDialog(slotKey, sourceTitle = '') {
       const slot = Constants.EXTENSION_SLOTS[slotKey] || { title: sourceTitle || '拡張プラグインスロット', desc: '将来のElectron/Tauriネイティブ連携またはAI推論ブリッジ接続時に有効化されます。' };
-      this.openModal('拡張スロット (未接続)', `<div class="ext-slot-box" style="margin:0;"><div class="ext-title">${Utils.escapeHtml(slot.title)}</div><div class="ext-desc">${Utils.escapeHtml(slot.desc)}</div>${sourceTitle ? `<div class="ext-desc" style="margin-top:8px;color:var(--text-muted);">呼び出し元: ${Utils.escapeHtml(sourceTitle)}</div>` : ''}</div>`, [{ label: '閉じる', className: 'btn-primary', onClick: () => this.closeModal() }]);
+      const isEn = PE.I18n?.lang === 'en';
+      const titleText = isEn ? (this._t(slot.title) || slot.title) : slot.title;
+      const descText = isEn ? 'This extension slot activates when connected to an external AI API / local inference server or Electron/Tauri native bridge.' : slot.desc;
+      this.openModal('拡張スロット (未接続)', `<div class="ext-slot-box" style="margin:0;"><div class="ext-title">${Utils.escapeHtml(titleText)}</div><div class="ext-desc">${Utils.escapeHtml(descText)}</div>${sourceTitle ? `<div class="ext-desc" style="margin-top:8px;color:var(--text-muted);">${Utils.escapeHtml(this._t(`呼び出し元: ${this._t(sourceTitle)}`))}</div>` : ''}</div>`, [{ label: '閉じる', className: 'btn-primary', onClick: () => this.closeModal() }]);
     }
 
     _showAboutModal() {
-      this.openModal('バージョン情報', `<div style="line-height:1.7;"><div style="font-weight:700;font-size:14px;">${Constants.APP_NAME} (${Constants.APP_VERSION})</div><div style="color:var(--text-secondary);">PS / GIMP / Krita 融合コンセプト Web 画像編集アプリ</div><div style="margin-top:8px;font-size:11px;color:var(--text-muted);">統合API: window.projectAssets / window.exportMergedImage()</div></div>`, [{ label: '閉じる', className: 'btn-primary', onClick: () => this.closeModal() }]);
+      const isEn = PE.I18n?.lang === 'en';
+      this.openModal('バージョン情報', `<div style="line-height:1.7;"><div style="font-weight:700;font-size:14px;">${Constants.APP_NAME} (${Constants.APP_VERSION})</div><div style="color:var(--text-secondary);">${isEn ? 'Browser-based Creative Image Editor (PS / GIMP / Krita inspired)' : 'PS / GIMP / Krita 融合コンセプト Web 画像編集アプリ'}</div><div style="margin-top:8px;font-size:11px;color:var(--text-muted);">${isEn ? 'Integration API' : '統合API'}: window.projectAssets / window.exportMergedImage()</div></div>`, [{ label: '閉じる', className: 'btn-primary', onClick: () => this.closeModal() }]);
     }
   }
 

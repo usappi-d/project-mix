@@ -1,4 +1,4 @@
-// js/ui/panels.js
+// image-editor/js/ui/panels.js
 (function (global) {
   'use strict';
 
@@ -35,6 +35,7 @@
     init() {
       this._bindPanelTabs();
       this._bindSplitters();
+      this._applySavedDockGeometry();
 
       this._buildNavigatorPanel();
       if (PE.ColorPanel) PE.ColorPanel.mount(document.getElementById('panel-color'));
@@ -55,6 +56,8 @@
       Events.on('cursor:moved', (data) => this._updateInfoCursor(data));
       Events.on('samplers:updated', (data) => this._renderInfoSamplers(data?.samplers || []));
       Events.on('assets:updated', () => this._renderIntegrationPanel());
+      Events.on('preferences:changed', () => this._applySavedDockGeometry());
+      Events.on('language:changed', () => this.refreshAll());
       Events.on('workspace:reset', () => this._resetDockLayout());
 
       this.refreshAll();
@@ -90,33 +93,98 @@
       });
     }
 
-    _bindSplitters() {
-      const vSplitter = document.getElementById('right-splitter'), dock = document.getElementById('right-dock');
-      if (vSplitter && dock) {
-        let dragging = false, startX = 0, startW = 300;
-        vSplitter.addEventListener('pointerdown', (e) => { dragging = true; startX = e.clientX; startW = dock.getBoundingClientRect().width; vSplitter.setPointerCapture(e.pointerId); });
-        vSplitter.addEventListener('pointermove', (e) => { if (dragging) dock.style.width = `${Utils.clamp(startW + (startX - e.clientX), 240, 480)}px`; });
-        vSplitter.addEventListener('pointerup', () => { dragging = false; });
+    _applySavedDockGeometry() {
+      const p = PE.Preferences?.data;
+      if (!p) return;
+      const dock = document.getElementById('right-dock');
+      const topGroup = document.querySelector('.panel-group[data-group="top"]');
+      if (dock) {
+        const w = Utils.clamp(Number(p.rightDockWidth) || 340, 240, 520);
+        dock.style.width = `${w}px`;
       }
-      const hSplitter = document.querySelector('.splitter-horizontal'), topGroup = document.querySelector('.panel-group[data-group="top"]');
+      if (topGroup) {
+        const h = Utils.clamp(Number(p.topPanelHeight) || 210, 130, 480);
+        topGroup.style.height = `${h}px`;
+      }
+    }
+
+    _bindSplitters() {
+      const vSplitter = document.getElementById('right-splitter');
+      const dock = document.getElementById('right-dock');
+      if (vSplitter && dock) {
+        let dragging = false, startX = 0, startW = 340;
+        vSplitter.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          startX = e.clientX;
+          startW = dock.getBoundingClientRect().width;
+          vSplitter.setPointerCapture(e.pointerId);
+        });
+        vSplitter.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const isFlipped = !!PE.Preferences?.data?.workspaceFlipped;
+          const delta = isFlipped ? (e.clientX - startX) : (startX - e.clientX);
+          const nextW = Utils.clamp(Math.round(startW + delta), 240, 520);
+          dock.style.width = `${nextW}px`;
+        });
+        const finishV = () => {
+          if (!dragging) return;
+          dragging = false;
+          if (PE.Preferences) {
+            PE.Preferences.data.rightDockWidth = Utils.clamp(Math.round(dock.getBoundingClientRect().width), 240, 520);
+            PE.Preferences.save();
+          }
+        };
+        vSplitter.addEventListener('pointerup', finishV);
+        vSplitter.addEventListener('pointercancel', finishV);
+      }
+
+      const hSplitter = document.querySelector('.splitter-horizontal');
+      const topGroup = document.querySelector('.panel-group[data-group="top"]');
       if (hSplitter && topGroup) {
         let draggingH = false, startY = 0, startH = 210;
-        hSplitter.addEventListener('pointerdown', (e) => { draggingH = true; startY = e.clientY; startH = topGroup.getBoundingClientRect().height; hSplitter.setPointerCapture(e.pointerId); });
-        hSplitter.addEventListener('pointermove', (e) => { if (draggingH) topGroup.style.height = `${Utils.clamp(startH + (e.clientY - startY), 130, 420)}px`; });
-        hSplitter.addEventListener('pointerup', () => { draggingH = false; });
+        hSplitter.addEventListener('pointerdown', (e) => {
+          draggingH = true;
+          startY = e.clientY;
+          startH = topGroup.getBoundingClientRect().height;
+          hSplitter.setPointerCapture(e.pointerId);
+        });
+        hSplitter.addEventListener('pointermove', (e) => {
+          if (!draggingH) return;
+          const nextH = Utils.clamp(Math.round(startH + (e.clientY - startY)), 130, 480);
+          topGroup.style.height = `${nextH}px`;
+        });
+        const finishH = () => {
+          if (!draggingH) return;
+          draggingH = false;
+          if (PE.Preferences) {
+            PE.Preferences.data.topPanelHeight = Utils.clamp(Math.round(topGroup.getBoundingClientRect().height), 130, 480);
+            PE.Preferences.save();
+          }
+        };
+        hSplitter.addEventListener('pointerup', finishH);
+        hSplitter.addEventListener('pointercancel', finishH);
       }
     }
 
     _resetDockLayout() {
-      const dock = document.getElementById('right-dock'), topGroup = document.querySelector('.panel-group[data-group="top"]');
-      if (dock) dock.style.width = '300px';
+      if (PE.Preferences) {
+        PE.Preferences.data.rightDockWidth = 340;
+        PE.Preferences.data.topPanelHeight = 210;
+        PE.Preferences.data.toolBarCols = 1;
+        PE.Preferences.data.workspaceFlipped = false;
+        PE.Preferences.save();
+        PE.Preferences.applyAll();
+      }
+      const dock = document.getElementById('right-dock');
+      const topGroup = document.querySelector('.panel-group[data-group="top"]');
+      if (dock) dock.style.width = '340px';
       if (topGroup) topGroup.style.height = '210px';
     }
 
     _buildNavigatorPanel() {
       const el = document.getElementById('panel-navigator');
       if (!el) return;
-      el.innerHTML = `<div class="nav-preview-wrap"><canvas id="navigator-canvas" width="220" height="120"></canvas></div><div class="nav-controls"><button id="nav-zoom-out" class="icon-btn" type="button">-</button><input id="nav-zoom-slider" type="range" min="5" max="800" value="100" /><button id="nav-zoom-in" class="icon-btn" type="button">+</button><span id="nav-zoom-label" class="tabular-nums" style="min-width:44px;text-align:right;font-weight:700;">100%</span></div>`;
+      el.innerHTML = `<div class="nav-preview-wrap"><canvas id="navigator-canvas" width="220" height="120"></canvas></div><div class="nav-controls"><button id="nav-zoom-out" class="icon-btn" type="button" title="縮小">-</button><input id="nav-zoom-slider" type="range" min="5" max="800" value="100" title="ズーム倍率" /><button id="nav-zoom-in" class="icon-btn" type="button" title="拡大">+</button><span id="nav-zoom-label" class="tabular-nums" style="min-width:44px;text-align:right;font-weight:700;">100%</span></div>`;
       this.navCanvas = el.querySelector('#navigator-canvas');
       this.navCtx = this.navCanvas.getContext('2d');
       el.querySelector('#nav-zoom-out').addEventListener('click', () => { const d = PE.State.getActiveDocument(); if (d) PE.Renderer.zoomAt(d, d.viewport.zoom / 1.25); });
@@ -208,7 +276,7 @@
         <div class="layers-toolbar">
           <div class="layers-top-row">
             <select id="layer-blend-select" title="描画モード">${Constants.BLEND_MODES.map((m) => `<option value="${m.id}">${Utils.escapeHtml(m.label)}</option>`).join('')}</select>
-            <div class="layers-opacity-box"><span>不透明度:</span><input id="layer-opacity-input" type="number" min="0" max="100" value="100" /><span>%</span></div>
+            <div class="layers-opacity-box"><span>不透明度:</span><input id="layer-opacity-input" type="number" min="0" max="100" value="100" title="レイヤー不透明度 (%)" /><span>%</span></div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <div style="display:flex;align-items:center;gap:3px;">
@@ -316,23 +384,27 @@
         if (layer.parentId) row.style.paddingLeft = '22px';
 
         const visBtn = document.createElement('button'); visBtn.type = 'button'; visBtn.className = 'layer-vis-btn';
+        visBtn.title = layer.visible ? 'レイヤーを非表示にする' : 'レイヤーを表示する';
         visBtn.innerHTML = layer.visible ? PANEL_ICONS.eyeOn : PANEL_ICONS.eyeOff;
         visBtn.addEventListener('click', (e) => { e.stopPropagation(); layer.visible = !layer.visible; doc.dirty = true; Events.emit('layers:changed', { doc }); PE.Renderer.requestRender(); });
         row.appendChild(visBtn);
 
         if (layer.clipped) {
           const cIc = document.createElement('span'); cIc.innerHTML = PANEL_ICONS.clipDown;
+          cIc.title = 'クリッピングマスク';
           cIc.style.cssText = 'display:inline-flex;color:var(--text-secondary);'; row.appendChild(cIc);
         }
 
         if (layer.type === 'group') {
           const expBtn = document.createElement('button'); expBtn.type = 'button'; expBtn.className = 'icon-btn'; expBtn.style.cssText = 'width:16px;height:16px;';
+          expBtn.title = layer.expanded !== false ? 'グループを折りたたむ' : 'グループを展開';
           expBtn.innerHTML = layer.expanded !== false ? PANEL_ICONS.caretDown : PANEL_ICONS.caretRight;
           expBtn.addEventListener('click', (e) => { e.stopPropagation(); layer.expanded = layer.expanded === false; this._renderLayerList(); });
           const fld = document.createElement('span'); fld.style.cssText = 'display:inline-flex;color:var(--text-secondary);'; fld.innerHTML = PANEL_ICONS.folder;
           row.append(expBtn, fld);
         } else if (layer.type === 'adjustment') {
           const adjIc = document.createElement('span'); adjIc.style.cssText = 'display:inline-flex;padding:3px 6px;border:1px solid var(--border-control);background:var(--bg-surface-header);';
+          adjIc.title = '調整レイヤー';
           adjIc.innerHTML = PANEL_ICONS.adjIcon; row.appendChild(adjIc);
         } else {
           const thumb = document.createElement('div'); thumb.className = 'layer-thumb';
@@ -346,6 +418,7 @@
 
           if (layer.maskCanvas) {
             const mThumb = document.createElement('div'); mThumb.className = 'layer-thumb';
+            mThumb.title = 'クリックでマスク編集 / 右クリックでマスク管理';
             mThumb.style.cssText = 'background-image:none;background-color:#111111;position:relative;' + (isActive && doc.editingMask ? 'outline:2px solid #5ea8f0;' : '');
             const mc = document.createElement('canvas'); mc.width = 32; mc.height = 24;
             const mCtx = mc.getContext('2d'); mCtx.fillStyle = '#000000'; mCtx.fillRect(0, 0, 32, 24);
@@ -367,6 +440,7 @@
         }
 
         const nameEl = document.createElement('div'); nameEl.className = 'layer-name'; nameEl.textContent = layer.name;
+        nameEl.title = 'ダブルクリックで名前を変更';
         nameEl.addEventListener('dblclick', (e) => {
           e.stopPropagation();
           const inp = document.createElement('input'); inp.type = 'text'; inp.value = layer.name; inp.style.width = '100%';
@@ -379,6 +453,7 @@
 
         if (PE.Styles?.hasActiveStyles(layer)) {
           const fx = document.createElement('span'); fx.textContent = 'fx';
+          fx.title = 'レイヤースタイルを編集';
           fx.style.cssText = 'font-size:10px;font-weight:700;padding:1px 4px;border:1px solid var(--border-control);background:var(--bg-surface-header);';
           fx.addEventListener('click', (e) => { e.stopPropagation(); doc.activeLayerId = layer.id; this._openQuickStyleModal(); });
           row.appendChild(fx);
@@ -386,7 +461,7 @@
 
         const lk = layer.locked || {};
         if (lk.all || lk.pixels || lk.position || lk.transparent) {
-          const lockEl = document.createElement('span'); lockEl.className = 'layer-lock-icon'; lockEl.innerHTML = PANEL_ICONS.lock; row.appendChild(lockEl);
+          const lockEl = document.createElement('span'); lockEl.className = 'layer-lock-icon'; lockEl.innerHTML = PANEL_ICONS.lock; lockEl.title = 'ロック中'; row.appendChild(lockEl);
         }
         row.addEventListener('click', () => {
           doc.activeLayerId = layer.id; if (!layer.maskCanvas) doc.editingMask = false;
@@ -436,12 +511,14 @@
         const addNum = (lbl, key, min, max) => {
           const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'opt-num-xs'; inp.min = min; inp.max = max; inp.value = cur[key];
           inp.addEventListener('change', (e) => PE.Styles.updateStyle(doc, layer.id, d.id, { [key]: Utils.clamp(parseInt(e.target.value, 10) || 0, min, max) }, false));
-          row.append(lbl, inp);
+          const sp = document.createElement('span'); sp.textContent = lbl;
+          row.append(sp, inp);
         };
         const addCol = (lbl, key) => {
           const col = document.createElement('input'); col.type = 'color'; col.value = cur[key];
           col.addEventListener('input', (e) => PE.Styles.updateStyle(doc, layer.id, d.id, { [key]: e.target.value }, false));
-          row.append(lbl, col);
+          const sp = document.createElement('span'); sp.textContent = lbl;
+          row.append(sp, col);
         };
 
         if ('color' in cur) addCol('色:', 'color');
@@ -464,7 +541,7 @@
 
     _buildHistoryPanel() {
       const el = document.getElementById('panel-history'); if (!el) return;
-      el.innerHTML = `<div id="history-list" class="history-list"></div><div class="layers-footer"><button id="hist-btn-undo" class="opt-btn" type="button" style="height:21px;">戻る</button><button id="hist-btn-redo" class="opt-btn" type="button" style="height:21px;">進む</button></div>`;
+      el.innerHTML = `<div id="history-list" class="history-list"></div><div class="layers-footer"><button id="hist-btn-undo" class="opt-btn" type="button" style="height:21px;" title="取り消し (Ctrl+Z)">戻る</button><button id="hist-btn-redo" class="opt-btn" type="button" style="height:21px;" title="やり直し (Ctrl+Shift+Z)">進む</button></div>`;
       el.querySelector('#hist-btn-undo').addEventListener('click', () => PE.History.undo());
       el.querySelector('#hist-btn-redo').addEventListener('click', () => PE.History.redo());
     }

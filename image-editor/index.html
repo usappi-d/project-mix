@@ -1,10 +1,11 @@
-<!-- index.html -->
+<!-- image-editor/index.html -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Project-Mix - Image Editor</title>
+  <link rel="icon" type="image/png" href="assets/pm-logo.png" />
   <link rel="stylesheet" href="css/theme.css" />
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/panels.css" />
@@ -13,7 +14,10 @@
   <div id="app-root">
     <header id="menu-bar" role="menubar" aria-label="メインメニュー">
       <div class="app-brand" title="Project-Mix Image Editor">
-        <span class="brand-badge">Pm</span>
+        <span class="brand-badge">
+          <img src="assets/pm-logo.png" alt="Pm" class="brand-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+          <span class="brand-logo-fallback" style="display:none;">Pm</span>
+        </span>
       </div>
       <nav id="menu-items" class="menu-items"></nav>
       <div class="menu-bar-right">

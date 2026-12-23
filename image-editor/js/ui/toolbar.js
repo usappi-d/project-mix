@@ -1,4 +1,4 @@
-// js/ui/toolbar.js
+// image-editor/js/ui/toolbar.js
 (function (global) {
   'use strict';
 
@@ -6,6 +6,8 @@
   const { Events } = PE;
 
   const ICONS = {
+    colsTwo: `<svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="4,2 7,5 4,8"/><polyline points="8,2 11,5 8,8"/></svg>`,
+    colsOne: `<svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="6,2 3,5 6,8"/><polyline points="10,2 7,5 10,8"/></svg>`,
     move: `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 2.5L9.5 14L11 9.5L15.5 8L3.5 2.5Z" fill="currentColor" stroke="none"/><path d="M13 11.5V16.5M10.5 14H15.5" stroke-width="1.4"/></svg>`,
     'marquee-rect': `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"><rect x="3" y="4" width="12" height="10"/></svg>`,
     'marquee-ellipse': `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"><ellipse cx="9" cy="9" rx="6.5" ry="5"/></svg>`,
@@ -160,7 +162,13 @@
       Events.on('tool:changed', ({ toolId }) => { this._syncGroupForTool(toolId); this.render(); });
       Events.on('colors:changed', () => this._updateSwatches());
       Events.on('quickmask:changed', () => this._updateQuickMaskBtn());
+      Events.on('preferences:changed', () => this.render());
+      Events.on('language:changed', () => { this._closeFlyout(); this.render(); });
       document.addEventListener('pointerdown', this._boundDocClick);
+    }
+
+    _t(str) {
+      return PE.I18n ? PE.I18n.translateText(str) : str;
     }
 
     getToolMeta(toolId) {
@@ -205,8 +213,23 @@
 
     render() {
       if (!this.container) return;
+      const isTwoCols = PE.Preferences?.data?.toolBarCols === 2;
+      this.container.classList.toggle('two-cols', isTwoCols);
       this.container.innerHTML = '';
       const currentTool = PE.State.activeTool;
+
+      const colsBtn = document.createElement('button');
+      colsBtn.type = 'button';
+      colsBtn.className = 'toolbar-cols-toggle';
+      colsBtn.title = this._t(isTwoCols ? 'ツールバーを1列表示にする' : 'ツールバーを2列表示にする');
+      colsBtn.innerHTML = isTwoCols ? ICONS.colsOne : ICONS.colsTwo;
+      colsBtn.addEventListener('click', () => {
+        if (!PE.Preferences) return;
+        PE.Preferences.data.toolBarCols = PE.Preferences.data.toolBarCols === 2 ? 1 : 2;
+        PE.Preferences.save();
+        PE.Preferences.applyAll();
+      });
+      this.container.appendChild(colsBtn);
 
       for (const slot of TOOL_SLOTS) {
         if (slot.type === 'divider') {
@@ -222,12 +245,12 @@
         btn.type = 'button';
         btn.className = 'tool-btn' + (tool.id === currentTool ? ' active' : '') + (!tool.implemented ? ' is-stub' : '');
         btn.dataset.toolId = tool.id;
-        btn.title = `${tool.label}${tool.shortcut ? ` (${tool.shortcut})` : ''}${hasMultiple ? ' [右下三角クリックで切替]' : ''}`;
+        btn.title = `${this._t(tool.label)}${tool.shortcut ? ` (${tool.shortcut})` : ''}${hasMultiple ? ` ${this._t('[右下三角クリックで切替]')}` : ''}`;
         btn.innerHTML = ICONS[tool.id] || ICONS.shape;
 
         if (hasMultiple) {
           const hitCorner = document.createElement('span');
-          hitCorner.title = 'サブツールを選択';
+          hitCorner.title = this._t('サブツールを選択');
           hitCorner.style.cssText = 'position:absolute;right:0;bottom:0;width:11px;height:11px;cursor:pointer;z-index:3;';
           const arrow = document.createElement('span'); arrow.className = 'tool-flyout-arrow';
           hitCorner.appendChild(arrow);
@@ -256,19 +279,19 @@
 
       const swatchWrap = document.createElement('div'); swatchWrap.className = 'swatch-widget';
       const swapBtn = document.createElement('button'); swapBtn.type = 'button'; swapBtn.className = 'swatch-mini-btn swatch-swap';
-      swapBtn.title = '入れ替え (X)'; swapBtn.innerHTML = ICONS.swap; swapBtn.addEventListener('click', () => PE.State.swapColors());
+      swapBtn.title = this._t('入れ替え (X)'); swapBtn.innerHTML = ICONS.swap; swapBtn.addEventListener('click', () => PE.State.swapColors());
       const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'swatch-mini-btn swatch-reset';
-      resetBtn.title = '初期設定 (D)'; resetBtn.innerHTML = ICONS.resetColors; resetBtn.addEventListener('click', () => PE.State.resetColors());
-      const fgBox = document.createElement('div'); fgBox.className = 'swatch-fg'; fgBox.id = 'tb-swatch-fg'; fgBox.title = '描画色';
+      resetBtn.title = this._t('初期設定 (D)'); resetBtn.innerHTML = ICONS.resetColors; resetBtn.addEventListener('click', () => PE.State.resetColors());
+      const fgBox = document.createElement('div'); fgBox.className = 'swatch-fg'; fgBox.id = 'tb-swatch-fg'; fgBox.title = this._t('描画色');
       fgBox.addEventListener('click', () => { this.fgInput.value = PE.State.fgColor; this.fgInput.click(); });
-      const bgBox = document.createElement('div'); bgBox.className = 'swatch-bg'; bgBox.id = 'tb-swatch-bg'; bgBox.title = '背景色';
+      const bgBox = document.createElement('div'); bgBox.className = 'swatch-bg'; bgBox.id = 'tb-swatch-bg'; bgBox.title = this._t('背景色');
       bgBox.addEventListener('click', () => { this.bgInput.value = PE.State.bgColor; this.bgInput.click(); });
       swatchWrap.append(swapBtn, resetBtn, bgBox, fgBox);
       this.container.appendChild(swatchWrap);
 
       const qmBtn = document.createElement('button');
       qmBtn.type = 'button'; qmBtn.id = 'tb-quick-mask-btn'; qmBtn.className = 'tool-btn'; qmBtn.style.marginTop = '4px';
-      qmBtn.title = 'クイックマスク (Q)'; qmBtn.innerHTML = ICONS.quickMask;
+      qmBtn.title = this._t('クイックマスク (Q)'); qmBtn.innerHTML = ICONS.quickMask;
       qmBtn.addEventListener('click', () => {
         PE.State.quickMaskMode = !PE.State.quickMaskMode;
         Events.emit('quickmask:changed', { active: !!PE.State.quickMaskMode });
@@ -284,17 +307,25 @@
       const rect = anchorBtn.getBoundingClientRect();
       const flyout = document.createElement('div');
       flyout.className = 'tool-flyout';
-      flyout.style.left = `${rect.right + 2}px`;
-      flyout.style.top = `${rect.top}px`;
       for (const tool of slot.tools) {
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'tool-flyout-item' + (tool.id === PE.State.activeTool ? ' active' : '');
-        item.innerHTML = `<span>${ICONS[tool.id] || ''}</span><span>${PE.Utils.escapeHtml(tool.label)}</span><span class="tool-flyout-shortcut">${tool.shortcut || ''}</span>`;
+        item.innerHTML = `<span>${ICONS[tool.id] || ''}</span><span>${PE.Utils.escapeHtml(this._t(tool.label))}</span><span class="tool-flyout-shortcut">${tool.shortcut || ''}</span>`;
         item.addEventListener('click', () => { this.activeInGroup.set(slot.groupId, tool.id); PE.State.setActiveTool(tool.id); this._closeFlyout(); });
         flyout.appendChild(item);
       }
       document.body.appendChild(flyout);
+
+      const fw = flyout.offsetWidth || 210;
+      const fh = flyout.offsetHeight || 120;
+      const left = (rect.right + 2 + fw > global.innerWidth - 4)
+        ? Math.max(4, rect.left - fw - 2)
+        : rect.right + 2;
+      const top = Math.max(4, Math.min(rect.top, global.innerHeight - fh - 6));
+      flyout.style.left = `${left}px`;
+      flyout.style.top = `${top}px`;
+
       this.flyoutEl = flyout;
       this.flyoutGroupId = slot.groupId;
     }

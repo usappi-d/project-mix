@@ -1,4 +1,4 @@
-// js/ui/statusbar.js
+// image-editor/js/ui/statusbar.js
 (function (global) {
   'use strict';
 
@@ -14,6 +14,10 @@
       this.assetsCountEl = null;
       this._noticeTimer = null;
       this._activeNotice = null;
+    }
+
+    _t(str) {
+      return PE.I18n ? PE.I18n.translateText(str) : str;
     }
 
     init() {
@@ -45,7 +49,7 @@
       if (this.rotInfoEl) {
         this.rotInfoEl.addEventListener('click', () => PE.Renderer.resetRotation());
         this.rotInfoEl.style.cursor = 'pointer';
-        this.rotInfoEl.title = 'クリックで回転を0°にリセット';
+        this.rotInfoEl.title = this._t('クリックで回転を0°にリセット');
       }
 
       Events.on('document:activated', () => this.refreshAll());
@@ -54,11 +58,15 @@
       Events.on('cursor:moved', ({ pos }) => this.updateCursor(pos));
       Events.on('assets:updated', ({ count }) => this.updateAssetsCount(count));
       Events.on('status:notice', ({ message }) => this.showNotice(message));
+      Events.on('language:changed', () => this.refreshAll());
 
       this.refreshAll();
     }
 
     refreshAll() {
+      if (this.rotInfoEl) {
+        this.rotInfoEl.title = this._t('クリックで回転を0°にリセット');
+      }
       this.refreshViewport();
       this.updateDocInfo();
       const count = global.projectAssets ? global.projectAssets.getAssets().length : 0;
@@ -78,29 +86,29 @@
       }
       if (this.rotInfoEl) {
         const deg = doc ? Math.round(doc.viewport.rotation) : 0;
-        this.rotInfoEl.textContent = `角度: ${deg}°`;
+        this.rotInfoEl.textContent = this._t(`角度: ${deg}°`);
       }
     }
 
     updateDocInfo() {
       if (!this.docInfoEl) return;
       if (this._activeNotice) {
-        this.docInfoEl.textContent = this._activeNotice;
+        this.docInfoEl.textContent = this._t(this._activeNotice);
         return;
       }
 
       const doc = PE.State.getActiveDocument();
       if (!doc) {
-        this.docInfoEl.textContent = 'ドキュメントなし';
+        this.docInfoEl.textContent = this._t('ドキュメントなし');
         return;
       }
 
       const mode = PE.State.statusInfoMode;
       if (mode === 'memory') {
         const bytes = PE.State.estimateDocMemory(doc);
-        this.docInfoEl.textContent = `メモリ: ${Utils.formatBytes(bytes)} (${doc.layers.length} レイヤー)`;
+        this.docInfoEl.textContent = this._t(`メモリ: ${Utils.formatBytes(bytes)} (${doc.layers.length} レイヤー)`);
       } else if (mode === 'layers') {
-        this.docInfoEl.textContent = `レイヤー数: ${doc.layers.length} | ${doc.colorMode} ${doc.bitDepth}bit`;
+        this.docInfoEl.textContent = this._t(`レイヤー数: ${doc.layers.length} | ${doc.colorMode} ${doc.bitDepth}bit`);
       } else {
         this.docInfoEl.textContent = `${doc.width} x ${doc.height} px (${doc.resolution} ppi)`;
       }
@@ -113,7 +121,7 @@
 
     updateAssetsCount(count) {
       if (!this.assetsCountEl) return;
-      this.assetsCountEl.textContent = `共通アセット: ${count}件`;
+      this.assetsCountEl.textContent = this._t(`共通アセット: ${count}件`);
     }
 
     showNotice(message) {
