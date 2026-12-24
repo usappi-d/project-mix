@@ -314,10 +314,21 @@
         Events.emit('viewport:render-request', { doc });
       });
 
-      el.querySelector('#layer-opacity-input').addEventListener('change', (e) => {
+      const opInp = el.querySelector('#layer-opacity-input');
+      opInp.addEventListener('input', (e) => {
         const doc = PE.State.getActiveDocument(), layer = PE.State.getActiveLayer(doc);
         if (!doc || !layer) return;
-        layer.opacity = Utils.clamp(parseInt(e.target.value, 10) || 0, 0, 100); e.target.value = layer.opacity; doc.dirty = true;
+        const val = parseInt(e.target.value, 10);
+        if (Number.isNaN(val)) return;
+        layer.opacity = Utils.clamp(val, 0, 100);
+        PE.Renderer.requestRender();
+      });
+      opInp.addEventListener('change', (e) => {
+        const doc = PE.State.getActiveDocument(), layer = PE.State.getActiveLayer(doc);
+        if (!doc || !layer) return;
+        layer.opacity = Utils.clamp(parseInt(e.target.value, 10) || 0, 0, 100);
+        e.target.value = layer.opacity;
+        doc.dirty = true;
         if (PE.History) PE.History.push(doc, `不透明度変更 (${layer.opacity}%)`);
         Events.emit('viewport:render-request', { doc });
       });
@@ -367,10 +378,53 @@
       setL('lock-btn-pos', !!lk.position); setL('lock-btn-all', !!lk.all);
     }
 
+    _selectLayerFromRow(doc, layerId, e) {
+      if (!doc) return;
+      const curIds = Array.isArray(doc.selectedLayerIds) && doc.selectedLayerIds.length > 0
+        ? doc.selectedLayerIds
+        : (doc.activeLayerId ? [doc.activeLayerId] : []);
+
+      if (e.shiftKey && doc.activeLayerId) {
+        const idxA = doc.layers.findIndex((l) => l.id === doc.activeLayerId);
+        const idxB = doc.layers.findIndex((l) => l.id === layerId);
+        if (idxA !== -1 && idxB !== -1) {
+          const lo = Math.min(idxA, idxB), hi = Math.max(idxA, idxB);
+          doc.selectedLayerIds = doc.layers.slice(lo, hi + 1).map((l) => l.id);
+        } else {
+          doc.selectedLayerIds = [layerId];
+        }
+        doc.activeLayerId = layerId;
+      } else if (e.ctrlKey || e.metaKey) {
+        const set = new Set(curIds);
+        if (set.has(layerId)) {
+          if (set.size > 1) set.delete(layerId);
+        } else {
+          set.add(layerId);
+        }
+        doc.selectedLayerIds = [...set];
+        doc.activeLayerId = set.has(layerId) ? layerId : doc.selectedLayerIds[doc.selectedLayerIds.length - 1];
+      } else {
+        doc.activeLayerId = layerId;
+        doc.selectedLayerIds = [layerId];
+      }
+
+      const activeLayer = PE.State.getActiveLayer(doc);
+      if (!activeLayer?.maskCanvas) doc.editingMask = false;
+      this._renderLayersControls();
+      this._renderLayerList();
+      PE.Renderer.requestRender();
+    }
+
     _renderLayerList() {
       const listEl = document.getElementById('layers-list'); if (!listEl) return;
       listEl.innerHTML = '';
       const doc = PE.State.getActiveDocument(); if (!doc) return;
+
+      const selectedSet = new Set(
+        Array.isArray(doc.selectedLayerIds) && doc.selectedLayerIds.length > 0
+          ? doc.selectedLayerIds
+          : (doc.activeLayerId ? [doc.activeLayerId] : [])
+      );
 
       for (let i = doc.layers.length - 1; i >= 0; i--) {
         const layer = doc.layers[i];
@@ -379,8 +433,9 @@
           if (parent && parent.expanded === false) continue;
         }
         const isActive = layer.id === doc.activeLayerId;
+        const isSelected = selectedSet.has(layer.id);
         const row = document.createElement('div');
-        row.className = 'layer-row' + (isActive ? ' active' : '');
+        row.className = 'layer-row' + (isActive ? ' active' : (isSelected ? ' selected' : ''));
         if (layer.parentId) row.style.paddingLeft = '22px';
 
         const visBtn = document.createElement('button'); visBtn.type = 'button'; visBtn.className = 'layer-vis-btn';
@@ -413,7 +468,12 @@
           const scale = Math.min(32 / Math.max(1, layer.width), 24 / Math.max(1, layer.height)), dw = layer.width * scale, dh = layer.height * scale;
           tc.getContext('2d').drawImage(layer.canvas, (32 - dw) / 2, (24 - dh) / 2, dw, dh);
           thumb.appendChild(tc);
-          thumb.addEventListener('click', (e) => { e.stopPropagation(); doc.activeLayerId = layer.id; doc.editingMask = false; this._renderLayersControls(); this._renderLayerList(); PE.Renderer.requestRender(); });
+          thumb.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (e.ctrlKey || e.metaKey || e.shiftKey) { this._selectLayerFromRow(doc, layer.id, e); return; }
+            doc.activeLayerId = layer.id; doc.selectedLayerIds = [layer.id]; doc.editingMask = false;
+            this._renderLayersControls(); this._renderLayerList(); PE.Renderer.requestRender();
+          });
           row.appendChild(thumb);
 
           if (layer.maskCanvas) {
@@ -430,11 +490,11 @@
               mThumb.appendChild(dis);
             }
             mThumb.addEventListener('click', (e) => {
-              e.stopPropagation(); doc.activeLayerId = layer.id; doc.editingMask = true;
+              e.stopPropagation(); doc.activeLayerId = layer.id; doc.selectedLayerIds = [layer.id]; doc.editingMask = true;
               Events.emit('status:notice', { message: `マスク編集モード (${layer.name})` });
               this._renderLayersControls(); this._renderLayerList();
             });
-            mThumb.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); doc.activeLayerId = layer.id; this._openMaskManageModal(doc, layer); });
+            mThumb.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); doc.activeLayerId = layer.id; doc.selectedLayerIds = [layer.id]; this._openMaskManageModal(doc, layer); });
             row.appendChild(mThumb);
           }
         }
@@ -455,7 +515,7 @@
           const fx = document.createElement('span'); fx.textContent = 'fx';
           fx.title = 'レイヤースタイルを編集';
           fx.style.cssText = 'font-size:10px;font-weight:700;padding:1px 4px;border:1px solid var(--border-control);background:var(--bg-surface-header);';
-          fx.addEventListener('click', (e) => { e.stopPropagation(); doc.activeLayerId = layer.id; this._openQuickStyleModal(); });
+          fx.addEventListener('click', (e) => { e.stopPropagation(); doc.activeLayerId = layer.id; doc.selectedLayerIds = [layer.id]; this._openQuickStyleModal(); });
           row.appendChild(fx);
         }
 
@@ -463,10 +523,7 @@
         if (lk.all || lk.pixels || lk.position || lk.transparent) {
           const lockEl = document.createElement('span'); lockEl.className = 'layer-lock-icon'; lockEl.innerHTML = PANEL_ICONS.lock; lockEl.title = 'ロック中'; row.appendChild(lockEl);
         }
-        row.addEventListener('click', () => {
-          doc.activeLayerId = layer.id; if (!layer.maskCanvas) doc.editingMask = false;
-          this._renderLayersControls(); this._renderLayerList(); PE.Renderer.requestRender();
-        });
+        row.addEventListener('click', (e) => this._selectLayerFromRow(doc, layer.id, e));
         listEl.appendChild(row);
       }
     }
@@ -510,8 +567,14 @@
         const row = document.createElement('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:11px;align-items:center;';
         const addNum = (lbl, key, min, max) => {
           const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'opt-num-xs'; inp.min = min; inp.max = max; inp.value = cur[key];
-          inp.addEventListener('change', (e) => PE.Styles.updateStyle(doc, layer.id, d.id, { [key]: Utils.clamp(parseInt(e.target.value, 10) || 0, min, max) }, false));
+          const applyVal = (raw) => {
+            const p = parseInt(raw, 10);
+            if (!Number.isNaN(p)) PE.Styles.updateStyle(doc, layer.id, d.id, { [key]: Utils.clamp(p, min, max) }, false);
+          };
+          inp.addEventListener('input', (e) => applyVal(e.target.value));
+          inp.addEventListener('change', (e) => applyVal(e.target.value));
           const sp = document.createElement('span'); sp.textContent = lbl;
+          sp.style.cursor = 'ew-resize';
           row.append(sp, inp);
         };
         const addCol = (lbl, key) => {

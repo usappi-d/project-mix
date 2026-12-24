@@ -233,16 +233,34 @@
     }
 
     _renderPenOptions() {
-      const cfg = PE.State.toolOptions.pen || { rubberBand: true, strokeWidth: 3 };
+      PE.Vector?.ensureDefaults?.();
+      const cfg = PE.State.toolOptions.pen;
+      const isEn = this._isEn();
+      const cutBtn = this._makeActionBtn(isEn ? 'Cut Out Selection' : '選択範囲にして切り抜く', () => PE.Vector?.cutoutSelectionFromPath());
+      cutBtn.title = isEn ? 'Turn closed path into a cut-out layer' : '閉じたパスを選択範囲にして切り抜きレイヤー化';
       this.container.append(
-        this._chk('ラバーバンド', cfg.rubberBand, (v) => { cfg.rubberBand = v; PE.Renderer.requestRender(); }),
-        this._num('線幅:', cfg.strokeWidth, 1, 200, 1, 'px', (v) => { cfg.strokeWidth = v; }),
+        this._selRaw(isEn ? 'Mode:' : 'モード:', [
+          ['path', isEn ? 'Path' : 'パス'],
+          ['shape', isEn ? 'Shape' : 'シェイプ'],
+          ['pixel', isEn ? 'Pixel' : 'ピクセル']
+        ], cfg.mode || 'path', (v) => { cfg.mode = v; this.render(); }),
+        this._chkRaw(isEn ? 'Auto Add/Delete' : '自動追加/削除', cfg.autoAddDelete !== false, (v) => { cfg.autoAddDelete = v; }),
+        this._chk('ラバーバンド', cfg.rubberBand !== false, (v) => { cfg.rubberBand = v; PE.Renderer.requestRender(); }),
+        this._num('線幅:', cfg.strokeWidth || 3, 1, 200, 1, 'px', (v) => { cfg.strokeWidth = v; }),
         this._createDivider(),
+        cutBtn,
+        this._makeActionBtn(isEn ? 'Make Shape' : 'シェイプ作成', () => PE.Vector?.createShapeFromActivePath()),
         this._makeActionBtn(this._t('選択範囲を作成'), () => PE.Vector?.pathToSelection()),
         this._makeActionBtn(this._t('パスを塗りつぶし'), () => PE.Vector?.fillActivePath()),
         this._makeActionBtn(this._t('境界線で描く'), () => PE.Vector?.strokeActivePath()),
-        this._makeActionBtn(this._t('パスを削除'), () => PE.Vector?.deleteActivePath())
+        this._makeActionBtn(this._t('パスを削除'), () => PE.Vector?.deleteActivePath()),
+        this._createDivider()
       );
+      const hint = document.createElement('span');
+      hint.className = 'opt-group';
+      hint.style.color = 'var(--text-muted)';
+      hint.textContent = isEn ? 'Click: Point | Drag: Curve | Shift: 45°' : 'クリック:点 | ドラッグ:曲線 | Shift:45°';
+      this.container.appendChild(hint);
     }
 
     _renderTextOptions() {
@@ -540,11 +558,14 @@
     _sel(label, items, val, fn) {
       return this._selRaw(label ? this._t(label) : '', items.map(([v, t]) => [v, this._t(t)]), val, fn);
     }
-    _chk(label, val, fn) {
+    _chkRaw(label, val, fn) {
       const l = document.createElement('label'); l.className = 'opt-label';
       const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!val;
       c.addEventListener('change', (e) => fn(e.target.checked));
-      l.append(c, document.createTextNode(this._t(label))); return l;
+      l.append(c, document.createTextNode(label)); return l;
+    }
+    _chk(label, val, fn) {
+      return this._chkRaw(this._t(label), val, fn);
     }
     _numRaw(label, val, min, max, step, unit, fn, cls = 'opt-num-xs') {
       const g = document.createElement('div'); g.className = 'opt-group';

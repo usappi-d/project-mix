@@ -1,4 +1,4 @@
-// js/tools/tool-manager.js
+// image-editor/js/tools/tool-manager.js
 (function (global) {
   'use strict';
 
@@ -129,6 +129,9 @@
         this._lastBrushDocPt = null;
         if (toolId === 'crop' && PE.Crop) PE.Crop.start();
         else if (PE.Crop?.session) PE.Crop.cancel();
+        if (toolId === 'pen') {
+          Events.emit('status:notice', { message: 'ペン: クリックで頂点 / ドラッグで曲線 / Shift:45° / Enter:選択化' });
+        }
         this._updateCursor();
       });
 
@@ -140,6 +143,15 @@
       Events.on('action:trigger', (payload) => this._handleAction(payload));
       this._bindContextTaskBar();
       this._updateCursor();
+    }
+
+    getSelectedLayers(doc = PE.State.getActiveDocument()) {
+      if (!doc) return [];
+      const ids = Array.isArray(doc.selectedLayerIds) ? doc.selectedLayerIds : [];
+      const valid = ids.map((id) => doc.layers.find((l) => l.id === id)).filter(Boolean);
+      if (valid.length > 0) return valid;
+      const active = PE.State.getActiveLayer(doc);
+      return active ? [active] : [];
     }
 
     _bindRulerGuideCreation() {
@@ -172,7 +184,10 @@
       if (PE.Transform?.isActive(doc)) { PE.Transform.commit(); return; }
       if (PE.Crop?.session) { PE.Crop.commit(); return; }
       if (PE.State.activeTool === 'pen' && PE.Vector?.getActivePath(doc)) {
-        if (PE.Vector.pathToSelection(doc)) PE.Vector.deleteActivePath(doc);
+        const mode = PE.State.toolOptions.pen?.mode || 'path';
+        if (mode === 'shape') PE.Vector.createShapeFromActivePath(doc);
+        else if (mode === 'pixel') { PE.Vector.fillActivePath(doc); PE.Vector.deleteActivePath(doc); }
+        else if (PE.Vector.pathToSelection(doc)) PE.Vector.deleteActivePath(doc);
         return;
       }
       if (this.polySession) this._finishPolySession();
@@ -251,7 +266,7 @@
         }
         const gHit = PE.Guides?.hitTestGuide(doc, docPt, doc.viewport.zoom);
         if (gHit) { this.dragState = { tool: 'guide-drag', guide: gHit }; return; }
-        this._startMoveDrag(doc, docPt);
+        this._startMoveDrag(doc, docPt, e);
         return;
       }
 
@@ -259,8 +274,8 @@
       if (tool === 'color-sampler' && PE.Measure) { PE.Measure.addSampler(doc, docPt); return; }
       if (tool === 'crop' && PE.Crop) { PE.Crop.start(doc); if (PE.Crop.beginDrag(docPt, doc.viewport.zoom)) this.dragState = { tool: 'crop-session' }; return; }
 
-      // 大進化ペンツール操作：ハンドル曲げ / 頂点ドラッグ移動 / Altリセット・削除 / Ctrl+クリックで辺に頂点追加 / 新規頂点
       if (tool === 'pen' && PE.Vector) {
+        const penCfg = PE.State.toolOptions.pen || { mode: 'path', autoAddDelete: true };
         const handleHit = PE.Vector.hitTestHandle(doc, docPt, doc.viewport.zoom);
         if (handleHit) { this.dragState = { tool: 'pen-move-handle', hit: handleHit }; return; }
 
@@ -268,18 +283,26 @@
         if (anchorHit) {
           if (e.altKey) { PE.Vector.removeOrResetAnchor(doc, anchorHit, e.shiftKey); return; }
           if (!anchorHit.path.closed && anchorHit.index === 0 && anchorHit.path.points.length >= 3) {
-            anchorHit.path.closed = true; Events.emit('paths:changed', { doc }); PE.Renderer.requestRender(); return;
+            anchorHit.path.closed = true;
+            if (penCfg.mode === 'shape') { PE.Vector.createShapeFromActivePath(doc); return; }
+            if (penCfg.mode === 'pixel') { PE.Vector.fillActivePath(doc); PE.Vector.deleteActivePath(doc); return; }
+            Events.emit('paths:changed', { doc }); PE.Renderer.requestRender(); return;
           }
-          this.dragState = { tool: 'pen-move-anchor', anchor: anchorHit.point };
+          this.dragState = { tool: 'pen-move-anchor', anchor: anchorHit.point, origPt: { x: anchorHit.point.x, y: anchorHit.point.y } };
           return;
         }
 
-        if (e.ctrlKey || e.metaKey || PE.Vector.getActivePath(doc)?.closed) {
+        if (penCfg.autoAddDelete || e.ctrlKey || e.metaKey || PE.Vector.getActivePath(doc)?.closed) {
           const inserted = PE.Vector.insertAnchorOnSegment(doc, docPt, doc.viewport.zoom);
-          if (inserted) { this.dragState = { tool: 'pen-move-anchor', anchor: inserted }; return; }
+          if (inserted) { this.dragState = { tool: 'pen-move-anchor', anchor: inserted, origPt: { x: inserted.x, y: inserted.y } }; return; }
         }
 
-        const anchor = PE.Vector.addAnchor(doc, docPt);
+        let targetPt = docPt;
+        const curPath = PE.Vector.getActivePath(doc);
+        if (e.shiftKey && curPath && !curPath.closed && curPath.points.length > 0) {
+          targetPt = PE.Vector.snapAngle45(curPath.points[curPath.points.length - 1], docPt);
+        }
+        const anchor = PE.Vector.addAnchor(doc, targetPt);
         this.dragState = { tool: 'pen-drag-handle', anchor };
         PE.Renderer.requestRender();
         return;
@@ -353,7 +376,12 @@
       }
 
       if (curTool === 'pen' && PE.Vector && !this.dragState) {
-        doc._penCursorPt = docPt;
+        const curPath = PE.Vector.getActivePath(doc);
+        if (e.shiftKey && curPath && !curPath.closed && curPath.points.length > 0) {
+          doc._penCursorPt = PE.Vector.snapAngle45(curPath.points[curPath.points.length - 1], docPt);
+        } else {
+          doc._penCursorPt = docPt;
+        }
         if (PE.State.toolOptions.pen?.rubberBand) PE.Renderer.requestRender();
       }
       if (this.polySession) {
@@ -370,9 +398,12 @@
       if (ds.tool === 'crop-session') { PE.Crop.moveDrag(docPt, e); return; }
       if (ds.tool === 'guide-drag') { ds.guide.pos = Math.round(ds.guide.orientation === 'v' ? docPt.x : docPt.y); PE.Renderer.requestRender(); return; }
       if (ds.tool === 'ruler-tool' && PE.Measure) { const ep = e.shiftKey ? this._snapAngle45(ds.startPt, docPt) : docPt; PE.Measure.setRuler(doc, ds.startPt.x, ds.startPt.y, ep.x, ep.y); return; }
-      if (ds.tool === 'pen-move-handle' && PE.Vector) { PE.Vector.moveHandle(ds.hit, docPt, e.altKey); return; }
-      if (ds.tool === 'pen-move-anchor') { ds.anchor.x = docPt.x; ds.anchor.y = docPt.y; PE.Renderer.requestRender(); return; }
-      if (ds.tool === 'pen-drag-handle' && PE.Vector) { PE.Vector.updateLastAnchorHandles(ds.anchor, docPt); return; }
+      if (ds.tool === 'pen-move-handle' && PE.Vector) { PE.Vector.moveHandle(ds.hit, docPt, e.altKey, e.shiftKey); return; }
+      if (ds.tool === 'pen-move-anchor' && PE.Vector) {
+        const pt = (e.shiftKey && ds.origPt) ? PE.Vector.snapAngle45(ds.origPt, docPt) : docPt;
+        ds.anchor.x = pt.x; ds.anchor.y = pt.y; PE.Renderer.requestRender(); return;
+      }
+      if (ds.tool === 'pen-drag-handle' && PE.Vector) { PE.Vector.updateLastAnchorHandles(ds.anchor, docPt, e.shiftKey); return; }
 
       if (ds.tool === 'shape-create') {
         let p1 = { ...docPt };
@@ -483,21 +514,41 @@
       return { x: p0.x + Math.cos(ang) * dist, y: p0.y + Math.sin(ang) * dist };
     }
 
-    _startMoveDrag(doc, docPt) {
+    _startMoveDrag(doc, docPt, e = {}) {
       const moveOpts = PE.State.toolOptions.move || {};
-      let layer = PE.State.getActiveLayer(doc);
+      let selected = this.getSelectedLayers(doc);
       if (moveOpts.autoSelect) {
         const hit = this._hitTestLayer(doc, docPt.x, docPt.y);
         if (hit) {
-          layer = (moveOpts.autoSelectMode === 'group' && hit.parentId) ? (doc.layers.find((l) => l.id === hit.parentId) || hit) : hit;
-          doc.activeLayerId = layer.id; Events.emit('layers:changed', { doc });
+          const picked = (moveOpts.autoSelectMode === 'group' && hit.parentId) ? (doc.layers.find((l) => l.id === hit.parentId) || hit) : hit;
+          const alreadySelected = selected.some((l) => l.id === picked.id);
+          if (e.shiftKey) {
+            const ids = new Set(selected.map((l) => l.id));
+            if (ids.has(picked.id) && ids.size > 1) ids.delete(picked.id); else ids.add(picked.id);
+            doc.selectedLayerIds = [...ids];
+            doc.activeLayerId = picked.id;
+            selected = this.getSelectedLayers(doc);
+            Events.emit('layers:changed', { doc });
+          } else if (!alreadySelected) {
+            doc.activeLayerId = picked.id;
+            doc.selectedLayerIds = [picked.id];
+            selected = [picked];
+            Events.emit('layers:changed', { doc });
+          }
         }
       }
-      if (!layer || layer.locked?.all || layer.locked?.position) return;
-      const targets = [];
-      if (layer.type === 'group') {
-        for (const c of doc.layers) if (c.parentId === layer.id && !c.locked?.all && !c.locked?.position) targets.push({ layer: c, origX: c.x, origY: c.y });
-      } else targets.push({ layer, origX: layer.x, origY: layer.y });
+      const seen = new Set(), targets = [];
+      for (const layer of selected) {
+        if (layer.type === 'group') {
+          for (const c of doc.layers) {
+            if (c.parentId === layer.id && !seen.has(c.id) && !c.locked?.all && !c.locked?.position) {
+              seen.add(c.id); targets.push({ layer: c, origX: c.x, origY: c.y });
+            }
+          }
+        } else if (!seen.has(layer.id) && !layer.locked?.all && !layer.locked?.position) {
+          seen.add(layer.id); targets.push({ layer, origX: layer.x, origY: layer.y });
+        }
+      }
       if (targets.length > 0) this.dragState = { tool: 'move', startPt: docPt, targets, moved: false };
     }
 
@@ -700,32 +751,86 @@
       else if (act === 'select-reselect') this.selEngine.reselect(doc);
       else if (act === 'select-inverse') this.selEngine.inverse(doc);
       else if (act === 'select-subject') this._runSelectSubject(doc, payload.mode);
-      else if (act === 'layer-group') this._groupActiveLayer(doc);
-      else if (act && act.startsWith('align-')) this._alignActiveLayer(doc, act, payload.alignTarget || 'canvas');
-      else if (act && act.startsWith('dist-')) Events.emit('status:notice', { message: '複数レイヤー選択時の等間隔分布は後続で有効化されます。' });
+      else if (act === 'layer-group') this._groupSelectedLayers(doc);
+      else if (act && act.startsWith('align-')) this._alignSelectedLayers(doc, act, payload.alignTarget || 'canvas');
+      else if (act === 'dist-h' || act === 'dist-v') this._distributeLayers(doc, act);
     }
 
-    _alignActiveLayer(doc, action, alignTarget) {
-      const layer = PE.State.getActiveLayer(doc); if (!layer || layer.locked?.all || layer.locked?.position) return;
+    _alignSelectedLayers(doc, action, alignTarget) {
+      const layers = this.getSelectedLayers(doc).filter((l) => l.type !== 'group' && l.type !== 'adjustment' && !l.locked?.all && !l.locked?.position);
+      if (layers.length === 0) return;
+
       let ref = { x: 0, y: 0, w: doc.width, h: doc.height };
-      if (alignTarget === 'selection') { const sb = this.selEngine.getSelectionBounds(doc); if (sb) ref = sb; }
-      if (action === 'align-top') layer.y = ref.y;
-      else if (action === 'align-v-center') layer.y = Math.round(ref.y + (ref.h - layer.height) / 2);
-      else if (action === 'align-bottom') layer.y = ref.y + ref.h - layer.height;
-      else if (action === 'align-left') layer.x = ref.x;
-      else if (action === 'align-h-center') layer.x = Math.round(ref.x + (ref.w - layer.width) / 2);
-      else if (action === 'align-right') layer.x = ref.x + ref.w - layer.width;
+      if (alignTarget === 'selection') {
+        const sb = this.selEngine.getSelectionBounds(doc);
+        if (sb) ref = sb;
+      } else if (layers.length >= 2) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const l of layers) {
+          minX = Math.min(minX, l.x); minY = Math.min(minY, l.y);
+          maxX = Math.max(maxX, l.x + l.width); maxY = Math.max(maxY, l.y + l.height);
+        }
+        ref = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+      }
+
+      for (const layer of layers) {
+        if (action === 'align-top') layer.y = ref.y;
+        else if (action === 'align-v-center') layer.y = Math.round(ref.y + (ref.h - layer.height) / 2);
+        else if (action === 'align-bottom') layer.y = ref.y + ref.h - layer.height;
+        else if (action === 'align-left') layer.x = ref.x;
+        else if (action === 'align-h-center') layer.x = Math.round(ref.x + (ref.w - layer.width) / 2);
+        else if (action === 'align-right') layer.x = ref.x + ref.w - layer.width;
+      }
       doc.dirty = true;
       if (PE.History) PE.History.push(doc, 'レイヤーを整列');
       Events.emit('layers:changed', { doc }); PE.Renderer.requestRender();
     }
 
-    _groupActiveLayer(doc) {
-      const layer = PE.State.getActiveLayer(doc); if (!layer || layer.type === 'group') return;
+    _distributeLayers(doc, action) {
+      const layers = this.getSelectedLayers(doc).filter((l) => l.type !== 'group' && l.type !== 'adjustment' && !l.locked?.all && !l.locked?.position);
+      if (layers.length < 3) {
+        Events.emit('status:notice', { message: '等間隔分布には3つ以上のレイヤーを選択してください (Ctrl+クリック)' });
+        return;
+      }
+      if (action === 'dist-h') {
+        layers.sort((a, b) => a.x - b.x);
+        const minX = layers[0].x;
+        const maxRight = Math.max(...layers.map((l) => l.x + l.width));
+        const sumW = layers.reduce((acc, l) => acc + l.width, 0);
+        const gap = (maxRight - minX - sumW) / (layers.length - 1);
+        let cur = minX + layers[0].width + gap;
+        for (let i = 1; i < layers.length - 1; i++) {
+          layers[i].x = Math.round(cur);
+          cur += layers[i].width + gap;
+        }
+      } else {
+        layers.sort((a, b) => a.y - b.y);
+        const minY = layers[0].y;
+        const maxBottom = Math.max(...layers.map((l) => l.y + l.height));
+        const sumH = layers.reduce((acc, l) => acc + l.height, 0);
+        const gap = (maxBottom - minY - sumH) / (layers.length - 1);
+        let cur = minY + layers[0].height + gap;
+        for (let i = 1; i < layers.length - 1; i++) {
+          layers[i].y = Math.round(cur);
+          cur += layers[i].height + gap;
+        }
+      }
+      doc.dirty = true;
+      if (PE.History) PE.History.push(doc, action === 'dist-h' ? '水平方向に等間隔分布' : '垂直方向に等間隔分布');
+      Events.emit('layers:changed', { doc }); PE.Renderer.requestRender();
+    }
+
+    _groupSelectedLayers(doc) {
+      const selected = this.getSelectedLayers(doc).filter((l) => l.type !== 'group');
+      if (selected.length === 0) return;
       const group = PE.State._createRasterLayer({ name: `グループ ${doc.layers.filter((l) => l.type === 'group').length + 1}`, width: 1, height: 1 });
       group.type = 'group'; group.expanded = true;
-      doc.layers.splice(doc.layers.indexOf(layer) + 1, 0, group);
-      layer.parentId = group.id; doc.activeLayerId = group.id; doc.dirty = true;
+      const topIdx = Math.max(...selected.map((l) => doc.layers.indexOf(l)));
+      doc.layers.splice(topIdx + 1, 0, group);
+      for (const l of selected) l.parentId = group.id;
+      doc.activeLayerId = group.id;
+      doc.selectedLayerIds = [group.id];
+      doc.dirty = true;
       if (PE.History) PE.History.push(doc, `グループ化 (${group.name})`);
       Events.emit('layers:changed', { doc });
     }

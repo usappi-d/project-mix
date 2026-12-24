@@ -1,4 +1,4 @@
-/* css/panels.css */
+/* image-editor/css/panels.css */
 
 /* メニューバー項目・ドロップダウン */
 .menu-items {
@@ -291,7 +291,8 @@
 }
 
 .layers-opacity-box input[type="number"] {
-  width: 46px;
+  width: 56px;
+  padding: 2px 4px;
   text-align: right;
 }
 
@@ -312,6 +313,10 @@
 
 .layer-row:hover {
   background-color: var(--bg-surface-hover);
+}
+
+.layer-row.selected {
+  background-color: #2c3d50;
 }
 
 .layer-row.active {

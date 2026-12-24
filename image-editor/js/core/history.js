@@ -1,4 +1,4 @@
-// js/core/history.js
+// image-editor/js/core/history.js
 (function (global) {
   'use strict';
 
@@ -6,7 +6,7 @@
   const { Events, Constants, Utils } = PE;
 
   /**
-   * レイヤー構造・ピクセル・レイヤーマスク・クリッピング・スタイル対応 Undo / Redo マネージャ
+   * レイヤー構造・ピクセル・マスク・スタイル・文字・調整レイヤー完全対応 Undo / Redo マネージャ
    */
   class HistoryManager {
     constructor() {
@@ -88,11 +88,19 @@
       return c;
     }
 
+    _cloneJson(obj) {
+      return obj ? JSON.parse(JSON.stringify(obj)) : null;
+    }
+
     _captureSnapshot(doc) {
+      const selIds = Array.isArray(doc.selectedLayerIds)
+        ? [...doc.selectedLayerIds]
+        : (doc.activeLayerId ? [doc.activeLayerId] : []);
       return {
         width: doc.width,
         height: doc.height,
         activeLayerId: doc.activeLayerId,
+        selectedLayerIds: selIds,
         editingMask: !!doc.editingMask,
         layers: doc.layers.map((layer) => ({
           id: layer.id,
@@ -113,7 +121,9 @@
           maskLinked: layer.maskLinked !== false,
           locked: { ...(layer.locked || {}) },
           colorLabel: layer.colorLabel || 'none',
-          styles: layer.styles ? JSON.parse(JSON.stringify(layer.styles)) : null,
+          styles: this._cloneJson(layer.styles),
+          textData: this._cloneJson(layer.textData),
+          adjustment: this._cloneJson(layer.adjustment),
           canvas: this._cloneCanvas(layer.canvas),
           maskCanvas: this._cloneCanvas(layer.maskCanvas)
         }))
@@ -124,6 +134,9 @@
       doc.width = snapshot.width;
       doc.height = snapshot.height;
       doc.activeLayerId = snapshot.activeLayerId;
+      doc.selectedLayerIds = Array.isArray(snapshot.selectedLayerIds)
+        ? [...snapshot.selectedLayerIds]
+        : (snapshot.activeLayerId ? [snapshot.activeLayerId] : []);
       doc.editingMask = !!snapshot.editingMask;
       doc.layers = snapshot.layers.map((layer) => ({
         id: layer.id,
@@ -144,7 +157,9 @@
         maskLinked: layer.maskLinked !== false,
         locked: { ...(layer.locked || {}) },
         colorLabel: layer.colorLabel || 'none',
-        styles: layer.styles ? JSON.parse(JSON.stringify(layer.styles)) : null,
+        styles: this._cloneJson(layer.styles),
+        textData: this._cloneJson(layer.textData),
+        adjustment: this._cloneJson(layer.adjustment),
         canvas: this._cloneCanvas(layer.canvas),
         maskCanvas: this._cloneCanvas(layer.maskCanvas)
       }));

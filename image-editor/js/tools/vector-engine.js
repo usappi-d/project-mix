@@ -1,4 +1,4 @@
-// js/tools/vector-engine.js
+// image-editor/js/tools/vector-engine.js
 (function (global) {
   'use strict';
 
@@ -8,7 +8,14 @@
   class VectorEngine {
     ensureDefaults() {
       const opts = PE.State.toolOptions;
-      if (!opts.pen) opts.pen = { mode: 'path', rubberBand: true, strokeWidth: 3 };
+      if (!opts.pen) {
+        opts.pen = { mode: 'path', rubberBand: true, autoAddDelete: true, strokeWidth: 3 };
+      } else {
+        if (!opts.pen.mode) opts.pen.mode = 'path';
+        if (opts.pen.autoAddDelete === undefined) opts.pen.autoAddDelete = true;
+        if (opts.pen.rubberBand === undefined) opts.pen.rubberBand = true;
+        if (!opts.pen.strokeWidth) opts.pen.strokeWidth = 3;
+      }
       if (!opts.shape) {
         opts.shape = {
           shapeType: 'rect', fillEnabled: true, fillColor: '#3574b8',
@@ -16,6 +23,15 @@
           cornerRadius: 0, sides: 5, isStar: false, starRatio: 0.45
         };
       }
+    }
+
+    snapAngle45(originPt, targetPt) {
+      const dx = targetPt.x - originPt.x;
+      const dy = targetPt.y - originPt.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.001) return { x: targetPt.x, y: targetPt.y };
+      const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      return { x: originPt.x + Math.cos(ang) * dist, y: originPt.y + Math.sin(ang) * dist };
     }
 
     ensureDocPaths(doc) {
@@ -62,16 +78,16 @@
       return anchor;
     }
 
-    updateLastAnchorHandles(anchor, dragPt) {
+    updateLastAnchorHandles(anchor, dragPt, snap45 = false) {
       if (!anchor) return;
-      anchor.outDx = dragPt.x - anchor.x;
-      anchor.outDy = dragPt.y - anchor.y;
+      const pt = snap45 ? this.snapAngle45(anchor, dragPt) : dragPt;
+      anchor.outDx = pt.x - anchor.x;
+      anchor.outDy = pt.y - anchor.y;
       anchor.inDx = -anchor.outDx;
       anchor.inDy = -anchor.outDy;
       PE.Renderer.requestRender();
     }
 
-    /** 既存の丸いベジェハンドル当たり判定 */
     hitTestHandle(doc, docPt, zoom) {
       const path = this.getActivePath(doc);
       if (!path) return null;
@@ -88,12 +104,12 @@
       return null;
     }
 
-    /** ハンドルをドラッグして後から曲線を曲げる */
-    moveHandle(hit, docPt, breakSymmetry = false) {
+    moveHandle(hit, docPt, breakSymmetry = false, snap45 = false) {
       if (!hit || !hit.point) return;
       const p = hit.point;
-      const dx = docPt.x - p.x;
-      const dy = docPt.y - p.y;
+      const pt = snap45 ? this.snapAngle45(p, docPt) : docPt;
+      const dx = pt.x - p.x;
+      const dy = pt.y - p.y;
       if (hit.side === 'out') {
         p.outDx = dx; p.outDy = dy;
         if (!breakSymmetry) { p.inDx = -dx; p.inDy = -dy; }
@@ -115,7 +131,6 @@
       return null;
     }
 
-    /** パスの辺（ベジェ曲線・直線）上の当たり判定とド・カステリョ分割挿入 */
     insertAnchorOnSegment(doc, docPt, zoom) {
       const path = this.getActivePath(doc);
       if (!path || path.points.length < 2) return null;
@@ -222,6 +237,80 @@
       return true;
     }
 
+    cutoutSelectionFromPath(doc = PE.State.getActiveDocument()) {
+      const path = this.getActivePath(doc);
+      const layer = PE.State.getActiveLayer(doc);
+      if (!doc || !path || path.points.length < 3 || !layer || layer.type === 'group' || layer.type === 'adjustment') {
+        Events.emit('status:notice', { message: '3点以上のパスと切り抜き対象のラスタレイヤーが必要です。' });
+        return false;
+      }
+
+      const mask = document.createElement('canvas');
+      mask.width = doc.width; mask.height = doc.height;
+      const mCtx = mask.getContext('2d');
+      mCtx.fillStyle = '#ffffff';
+      this.tracePath2D(mCtx, path);
+      mCtx.fill();
+
+      const out = document.createElement('canvas');
+      out.width = layer.width; out.height = layer.height;
+      const oCtx = out.getContext('2d');
+      oCtx.drawImage(layer.canvas, 0, 0);
+      oCtx.globalCompositeOperation = 'destination-in';
+      oCtx.drawImage(mask, -layer.x, -layer.y);
+
+      const newLayer = PE.State.addLayer(doc, {
+        name: `切り抜き (${layer.name})`,
+        width: layer.width,
+        height: layer.height,
+        x: layer.x,
+        y: layer.y,
+        skipHistory: true,
+        drawCallback: (ctx) => ctx.drawImage(out, 0, 0)
+      });
+
+      layer.visible = false;
+      this.deleteActivePath(doc);
+      PE.Selection?.deselect(doc);
+      doc.selectedLayerIds = [newLayer.id];
+      doc.dirty = true;
+      if (PE.History) PE.History.push(doc, 'パスで選択範囲を切り抜き');
+      Events.emit('layers:changed', { doc });
+      PE.Renderer.requestRender();
+      Events.emit('status:notice', { message: 'パスで切り抜きレイヤーを作成しました' });
+      return true;
+    }
+
+    createShapeFromActivePath(doc = PE.State.getActiveDocument()) {
+      const path = this.getActivePath(doc);
+      if (!doc || !path || path.points.length < 3) return null;
+      this.ensureDefaults();
+
+      const tmp = document.createElement('canvas');
+      tmp.width = doc.width; tmp.height = doc.height;
+      const tCtx = tmp.getContext('2d');
+      tCtx.fillStyle = PE.State.fgColor || '#3574b8';
+      this.tracePath2D(tCtx, path);
+      tCtx.fill();
+
+      const layer = PE.State.addLayer(doc, {
+        name: 'ペンシェイプ',
+        width: doc.width,
+        height: doc.height,
+        x: 0,
+        y: 0,
+        skipHistory: true,
+        drawCallback: (ctx) => ctx.drawImage(tmp, 0, 0)
+      });
+
+      this.deleteActivePath(doc);
+      doc.dirty = true;
+      if (PE.History) PE.History.push(doc, 'ペンシェイプ作成');
+      Events.emit('layers:changed', { doc });
+      PE.Renderer.requestRender();
+      return layer;
+    }
+
     fillActivePath(doc = PE.State.getActiveDocument()) {
       const path = this.getActivePath(doc), layer = PE.State.getActiveLayer(doc);
       if (!doc || !path || !layer || layer.type === 'group' || layer.locked?.all || layer.locked?.pixels) return false;
@@ -237,7 +326,7 @@
     strokeActivePath(doc = PE.State.getActiveDocument()) {
       const path = this.getActivePath(doc), layer = PE.State.getActiveLayer(doc);
       if (!doc || !path || !layer || layer.type === 'group' || layer.locked?.all || layer.locked?.pixels) return false;
-      const width = PE.State.toolOptions.brush?.size || PE.State.toolOptions.pen?.strokeWidth || 3;
+      const width = PE.State.toolOptions.pen?.strokeWidth || PE.State.toolOptions.brush?.size || 3;
       const ctx = layer.canvas.getContext('2d');
       ctx.save(); ctx.translate(-layer.x, -layer.y); ctx.strokeStyle = PE.State.fgColor || '#000000';
       ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
