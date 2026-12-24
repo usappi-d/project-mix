@@ -438,6 +438,11 @@
         row.className = 'layer-row' + (isActive ? ' active' : (isSelected ? ' selected' : ''));
         if (layer.parentId) row.style.paddingLeft = '22px';
 
+        const cDef = (Constants.LAYER_COLORS || []).find((c) => c.id === layer.colorLabel);
+        if (cDef && cDef.id !== 'none') {
+          row.style.borderLeft = `3px solid ${cDef.css}`;
+        }
+
         const visBtn = document.createElement('button'); visBtn.type = 'button'; visBtn.className = 'layer-vis-btn';
         visBtn.title = layer.visible ? 'レイヤーを非表示にする' : 'レイヤーを表示する';
         visBtn.innerHTML = layer.visible ? PANEL_ICONS.eyeOn : PANEL_ICONS.eyeOff;
@@ -604,12 +609,15 @@
 
     _buildHistoryPanel() {
       const el = document.getElementById('panel-history'); if (!el) return;
-      el.innerHTML = `<div id="history-list" class="history-list"></div><div class="layers-footer"><button id="hist-btn-undo" class="opt-btn" type="button" style="height:21px;" title="取り消し (Ctrl+Z)">戻る</button><button id="hist-btn-redo" class="opt-btn" type="button" style="height:21px;" title="やり直し (Ctrl+Shift+Z)">進む</button></div>`;
+      el.innerHTML = `<div id="history-list" class="history-list"></div><div class="layers-footer" style="justify-content:space-between;"><label class="opt-label" style="font-size:10px;" title="過去の状態に戻ってから別操作をしても元の履歴を保持"><input id="hist-nonlinear-chk" type="checkbox" ${PE.History?.allowNonLinear ? 'checked' : ''} /><span>非直線ヒストリー</span></label><div style="display:flex;gap:4px;"><button id="hist-btn-undo" class="opt-btn" type="button" style="height:21px;" title="取り消し (Ctrl+Z)">戻る</button><button id="hist-btn-redo" class="opt-btn" type="button" style="height:21px;" title="やり直し (Ctrl+Shift+Z)">進む</button></div></div>`;
+      el.querySelector('#hist-nonlinear-chk').addEventListener('change', (e) => PE.History?.setNonLinear(e.target.checked));
       el.querySelector('#hist-btn-undo').addEventListener('click', () => PE.History.undo());
       el.querySelector('#hist-btn-redo').addEventListener('click', () => PE.History.redo());
     }
 
     _renderHistoryList() {
+      const chk = document.getElementById('hist-nonlinear-chk');
+      if (chk && PE.History) chk.checked = !!PE.History.allowNonLinear;
       const listEl = document.getElementById('history-list'); if (!listEl) return;
       listEl.innerHTML = '';
       const doc = PE.State.getActiveDocument(); if (!doc || !doc.history) return;
