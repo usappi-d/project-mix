@@ -1,4 +1,4 @@
-// js/core/namespace.js
+// image-editor/js/core/namespace.js
 (function (global) {
   'use strict';
 
@@ -37,10 +37,20 @@
 
   PhotoEditor.Constants = {
     APP_NAME: 'Project-Mix Image',
-    APP_VERSION: '1.0.0',
+    APP_VERSION: '1.1.0',
     MAX_HISTORY_STATES: 50,
     MIN_ZOOM: 0.05,
     MAX_ZOOM: 32.0,
+    LAYER_COLORS: [
+      { id: 'none', label: 'なし', css: 'transparent' },
+      { id: 'red', label: 'レッド', css: '#d94848' },
+      { id: 'orange', label: 'オレンジ', css: '#e08336' },
+      { id: 'yellow', label: 'イエロー', css: '#d9b836' },
+      { id: 'green', label: 'グリーン', css: '#48a868' },
+      { id: 'blue', label: 'ブルー', css: '#3e84d6' },
+      { id: 'violet', label: 'バイオレット', css: '#915cc7' },
+      { id: 'gray', label: 'グレー', css: '#808080' }
+    ],
     DEFAULT_DOC_PRESETS: [
       { id: 'fhd', label: 'Full HD (1920 × 1080)', width: 1920, height: 1080, resolution: 72 },
       { id: 'square', label: '正方形 SNS (1080 × 1080)', width: 1080, height: 1080, resolution: 72 },
@@ -50,19 +60,28 @@
     ],
     BLEND_MODES: [
       { id: 'source-over', label: '通常', supported: true },
-      { id: 'dissolve', label: 'ディザ合成 [拡張]', supported: false },
+      { id: 'dissolve', label: 'ディザ合成', supported: true, custom: true },
       { id: 'darken', label: '比較 (暗)', supported: true },
       { id: 'multiply', label: '乗算', supported: true },
       { id: 'color-burn', label: '焼き込みカラー', supported: true },
-      { id: 'linear-burn', label: '焼き込み (リニア) [拡張]', supported: false },
+      { id: 'linear-burn', label: '焼き込み (リニア)', supported: true, custom: true },
+      { id: 'darker-color', label: 'カラー比較 (暗)', supported: true, custom: true },
       { id: 'lighten', label: '比較 (明)', supported: true },
       { id: 'screen', label: 'スクリーン', supported: true },
       { id: 'color-dodge', label: '覆い焼きカラー', supported: true },
+      { id: 'linear-dodge', label: '覆い焼き (リニア) - 加算', supported: true, nativeOp: 'lighter' },
+      { id: 'lighter-color', label: 'カラー比較 (明)', supported: true, custom: true },
       { id: 'overlay', label: 'オーバーレイ', supported: true },
       { id: 'soft-light', label: 'ソフトライト', supported: true },
       { id: 'hard-light', label: 'ハードライト', supported: true },
+      { id: 'vivid-light', label: 'ビビッドライト', supported: true, custom: true },
+      { id: 'linear-light', label: 'リニアライト', supported: true, custom: true },
+      { id: 'pin-light', label: 'ピンライト', supported: true, custom: true },
+      { id: 'hard-mix', label: 'ハードミックス', supported: true, custom: true },
       { id: 'difference', label: '差の絶対値', supported: true },
       { id: 'exclusion', label: '除外', supported: true },
+      { id: 'subtract', label: '減算', supported: true, custom: true },
+      { id: 'divide', label: '除算', supported: true, custom: true },
       { id: 'hue', label: '色相', supported: true },
       { id: 'saturation', label: '彩度', supported: true },
       { id: 'color', label: 'カラー', supported: true },

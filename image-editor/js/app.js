@@ -113,9 +113,7 @@
           changed: false,
           lastVal: parseFloat(input.value) || 0
         };
-        if (!fromInput) {
-          document.body.style.cursor = 'ew-resize';
-        }
+        if (!fromInput) document.body.style.cursor = 'ew-resize';
       });
 
       global.addEventListener('pointermove', (e) => {
@@ -132,9 +130,7 @@
         const pxPerStep = s.step < 1 ? 4 : 2;
         const mult = e.shiftKey ? 5 : (e.altKey ? 0.2 : 1);
         const steps = Math.round((dx / pxPerStep) * mult);
-        const raw = s.startVal + steps * s.step;
-        const rounded = Number(raw.toFixed(s.decimals));
-        const nextVal = Utils.clamp(rounded, s.min, s.max);
+        const nextVal = Utils.clamp(Number((s.startVal + steps * s.step).toFixed(s.decimals)), s.min, s.max);
         if (nextVal !== s.lastVal) {
           s.lastVal = nextVal;
           s.changed = true;
@@ -148,9 +144,7 @@
         if (!s) return;
         this._scrub = null;
         document.body.style.cursor = '';
-        if (s.active && s.changed) {
-          s.input.dispatchEvent(new Event('change', { bubbles: true }));
-        }
+        if (s.active && s.changed) s.input.dispatchEvent(new Event('change', { bubbles: true }));
       };
 
       global.addEventListener('pointerup', finishScrub);
@@ -164,9 +158,7 @@
       } catch (err) {
         console.warn('[SessionRestore]', err);
       }
-      if (!restored) {
-        this._createInitialDocument();
-      }
+      if (!restored) this._createInitialDocument();
       this._sessionReady = true;
       if (!restored) this._scheduleSessionSave(300);
     }
@@ -208,7 +200,6 @@
     async _restoreSession() {
       const record = await this._readSessionRecord();
       if (!record || !Array.isArray(record.documents)) return false;
-
       if (record.documents.length === 0) {
         this.renderDocumentTabs();
         Events.emit('document:activated', { doc: null });
@@ -217,10 +208,7 @@
 
       for (const docData of record.documents) {
         await PE.FileIO.restoreDocumentData(docData, {
-          preserveId: true,
-          activate: false,
-          keepDirty: true,
-          historyLabel: '前回セッション復元'
+          preserveId: true, activate: false, keepDirty: true, historyLabel: '前回セッション復元'
         });
       }
 
@@ -237,10 +225,7 @@
     }
 
     _bindSessionAutoSave() {
-      const saveSoon = (delay = 500) => {
-        if (!this._sessionReady) return;
-        this._scheduleSessionSave(delay);
-      };
+      const saveSoon = (delay = 500) => { if (this._sessionReady) this._scheduleSessionSave(delay); };
       Events.on('layers:changed', () => saveSoon(450));
       Events.on('history:changed', () => saveSoon(450));
       Events.on('document:created', () => saveSoon(400));
@@ -248,72 +233,39 @@
       Events.on('document:closed', () => saveSoon(200));
       Events.on('paths:changed', () => saveSoon(500));
       Events.on('viewport:changed', () => saveSoon(700));
-
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden' && this._sessionReady) {
-          this.saveSessionNow();
-        }
+        if (document.visibilityState === 'hidden' && this._sessionReady) this.saveSessionNow();
       });
-      global.addEventListener('pagehide', () => {
-        if (this._sessionReady) this.saveSessionNow();
-      });
+      global.addEventListener('pagehide', () => { if (this._sessionReady) this.saveSessionNow(); });
     }
 
     _scheduleSessionSave(delayMs = 500) {
       clearTimeout(this._saveTimer);
-      this._saveTimer = setTimeout(() => {
-        this._saveTimer = null;
-        this.saveSessionNow();
-      }, delayMs);
+      this._saveTimer = setTimeout(() => { this._saveTimer = null; this.saveSessionNow(); }, delayMs);
     }
 
     async saveSessionNow() {
       if (!this._sessionReady || !PE.FileIO) return;
       try {
         const docs = PE.State.documents.map((d) => PE.FileIO.serializeDocument(d)).filter(Boolean);
-        await this._writeSessionRecord({
-          version: 1,
-          savedAt: Date.now(),
-          activeDocId: PE.State.activeDocId,
-          documents: docs
-        });
+        await this._writeSessionRecord({ version: 1, savedAt: Date.now(), activeDocId: PE.State.activeDocId, documents: docs });
       } catch (err) {
         console.warn('[SessionSave]', err);
       }
     }
 
     _createInitialDocument() {
-      const doc = PE.State.createDocument({
-        name: 'サンプルキャンバス',
-        width: 1280,
-        height: 720,
-        resolution: 72,
-        backgroundType: 'white'
-      });
-
+      const doc = PE.State.createDocument({ name: 'サンプルキャンバス', width: 1280, height: 720, resolution: 72, backgroundType: 'white' });
       PE.State.addLayer(doc, {
-        name: 'サンプル図形',
-        width: 420,
-        height: 280,
-        x: 430,
-        y: 220,
-        skipHistory: true,
+        name: 'サンプル図形', width: 420, height: 280, x: 430, y: 220, skipHistory: true,
         drawCallback: (ctx) => {
           const grad = ctx.createLinearGradient(0, 0, 420, 280);
-          grad.addColorStop(0, '#3574b8');
-          grad.addColorStop(1, '#1e3f66');
-          ctx.fillStyle = grad;
-          ctx.fillRect(20, 20, 380, 240);
-          ctx.strokeStyle = '#e2e2e2';
-          ctx.lineWidth = 4;
-          ctx.strokeRect(20, 20, 380, 240);
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(210, 140, 64, 0, Math.PI * 2);
-          ctx.fill();
+          grad.addColorStop(0, '#3574b8'); grad.addColorStop(1, '#1e3f66');
+          ctx.fillStyle = grad; ctx.fillRect(20, 20, 380, 240);
+          ctx.strokeStyle = '#e2e2e2'; ctx.lineWidth = 4; ctx.strokeRect(20, 20, 380, 240);
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(210, 140, 64, 0, Math.PI * 2); ctx.fill();
         }
       });
-
       if (PE.History) PE.History.initDocument(doc, '開く / 初期ドキュメント');
       setTimeout(() => PE.Renderer.fitToScreen(doc), 20);
     }
@@ -387,9 +339,8 @@
         return;
       }
       if (!targetCfg) return;
-      if (adjustHardness && 'hardness' in targetCfg) {
-        targetCfg.hardness = Utils.clamp((targetCfg.hardness ?? 80) + (delta > 0 ? 10 : -10), 0, 100);
-      } else {
+      if (adjustHardness && 'hardness' in targetCfg) targetCfg.hardness = Utils.clamp((targetCfg.hardness ?? 80) + (delta > 0 ? 10 : -10), 0, 100);
+      else {
         const cur = targetCfg.size || 10, step = cur >= 100 ? 10 : cur >= 30 ? 5 : 2;
         targetCfg.size = Utils.clamp(cur + (delta > 0 ? step : -step), 1, 500);
       }
@@ -414,6 +365,9 @@
 
         const mod = e.ctrlKey || e.metaKey, keyLower = e.key.toLowerCase(), doc = PE.State.getActiveDocument();
 
+        if (e.key === 'F5' && e.shiftKey) { e.preventDefault(); if (doc) PE.UI.MenuBar?.openFillModal(doc); return; }
+        if (e.key === 'Delete') { e.preventDefault(); if (doc) PE.CanvasOps?.clearSelection(doc); return; }
+
         if (e.key === 'Backspace') {
           if (e.altKey && doc && PE.UI.MenuBar) { e.preventDefault(); PE.UI.MenuBar._fillActiveLayer(PE.State.fgColor, '描画色で塗りつぶし'); return; }
           if (mod && doc && PE.UI.MenuBar) { e.preventDefault(); PE.UI.MenuBar._fillActiveLayer(PE.State.bgColor, '背景色で塗りつぶし'); return; }
@@ -427,6 +381,7 @@
           if (keyLower === 's' && e.shiftKey) { e.preventDefault(); if (doc) PE.ExportDialog?.open(doc); }
           else if (keyLower === 's') { e.preventDefault(); if (doc) PE.FileIO?.saveProjectFile(doc); }
           else if (keyLower === 'e' && e.shiftKey) { e.preventDefault(); if (doc) PE.ExportDialog?.open(doc); }
+          else if (keyLower === 'e') { e.preventDefault(); if (doc) PE.State.mergeDown(doc); }
           else if (e.altKey && keyLower === 'g') { e.preventDefault(); const l = PE.State.getActiveLayer(doc); if (doc && l) PE.CanvasOps?.toggleClippingMask(doc, l); }
           else if (keyLower === 't') { e.preventDefault(); if (doc) PE.Transform?.start(doc); }
           else if (keyLower === 'k') { e.preventDefault(); PE.UI.MenuBar.openPreferencesModal(); }
@@ -437,12 +392,19 @@
           else if (keyLower === 'w') { e.preventDefault(); if (doc) PE.State.closeDocument(doc.id); }
           else if ((keyLower === 'z' && e.shiftKey) || keyLower === 'y') { e.preventDefault(); if (doc) PE.History.redo(doc); }
           else if (keyLower === 'z') { e.preventDefault(); if (doc) PE.History.undo(doc); }
+          else if (keyLower === 'c' && e.shiftKey) { e.preventDefault(); if (doc) PE.CanvasOps?.clipboardCopy(doc, true); }
+          else if (keyLower === 'c') { e.preventDefault(); if (doc) PE.CanvasOps?.clipboardCopy(doc, false); }
+          else if (keyLower === 'x') { e.preventDefault(); if (doc) PE.CanvasOps?.clipboardCut(doc); }
+          else if (keyLower === 'v' && e.shiftKey) { e.preventDefault(); if (doc) PE.CanvasOps?.clipboardPaste(doc, 'in-place'); }
+          else if (keyLower === 'v') { e.preventDefault(); if (doc) PE.CanvasOps?.clipboardPaste(doc, 'normal'); }
           else if (keyLower === 'a') { e.preventDefault(); Events.emit('action:trigger', { action: 'select-all' }); }
           else if (keyLower === 'd' && e.shiftKey) { e.preventDefault(); Events.emit('action:trigger', { action: 'select-reselect' }); }
           else if (keyLower === 'd') { e.preventDefault(); Events.emit('action:trigger', { action: 'select-deselect' }); }
           else if (keyLower === 'i' && e.shiftKey) { e.preventDefault(); Events.emit('action:trigger', { action: 'select-inverse' }); }
-          else if (keyLower === 'j') { e.preventDefault(); if (doc) PE.State.duplicateLayer(doc); }
+          else if (keyLower === 'j' && e.shiftKey) { e.preventDefault(); if (doc) PE.State.cutSelectionToLayer(doc); }
+          else if (keyLower === 'j') { e.preventDefault(); if (doc) PE.State.duplicateSelectionOrLayer(doc); }
           else if (keyLower === 'g') { e.preventDefault(); Events.emit('action:trigger', { action: 'layer-group' }); }
+          else if (keyLower === 'f' && e.shiftKey) { e.preventDefault(); if (doc) PE.UI.MenuBar?.openFadeModal(doc); }
           else if (keyLower === 'f') { e.preventDefault(); if (doc && PE.Filters?.lastApplied) PE.Filters.applyToActiveLayer(PE.Filters.lastApplied.id, PE.Filters.lastApplied.params); }
           else if (e.key === '0') { e.preventDefault(); if (doc) PE.Renderer.fitToScreen(doc); }
           else if (e.key === '1') { e.preventDefault(); if (doc) PE.Renderer.actualSize(doc); }
@@ -456,6 +418,7 @@
         if (keyLower === ']' || keyLower === '}') { e.preventDefault(); this._adjustBrushSize(1, e.shiftKey); return; }
         if (keyLower === 'd') PE.State.resetColors();
         else if (keyLower === 'x') PE.State.swapColors();
+        else if (keyLower === 'f') PE.UI.MenuBar?._toggleFullscreen();
         else if (keyLower === 'q') { PE.State.quickMaskMode = !PE.State.quickMaskMode; Events.emit('quickmask:changed', { active: !!PE.State.quickMaskMode }); PE.Renderer.requestRender(); }
         else if (/^[a-z]$/.test(keyLower)) PE.UI.Toolbar.selectByShortcut(keyLower, e.shiftKey);
       });

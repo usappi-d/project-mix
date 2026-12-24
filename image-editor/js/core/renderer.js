@@ -1,4 +1,4 @@
-// js/core/renderer.js
+// image-editor/js/core/renderer.js
 (function (global) {
   'use strict';
 
@@ -22,6 +22,8 @@
       this._clipMaskCtx = this._clipMaskCanvas.getContext('2d');
       this._adjCanvas = document.createElement('canvas');
       this._adjCtx = this._adjCanvas.getContext('2d');
+      this._customBlendCanvas = document.createElement('canvas');
+      this._customBlendCtx = this._customBlendCanvas.getContext('2d');
 
       this._antsContourCanvas = document.createElement('canvas');
       this._antsContourCtx = this._antsContourCanvas.getContext('2d');
@@ -202,6 +204,107 @@
       ctx.drawImage(this._maskTempCanvas, 0, 0);
     }
 
+    /**
+     * 全27種の描画モード合成（ネイティブCanvas2D + ピクセル演算モード）
+     */
+    _compositeWithBlendMode(dstCtx, dstCanvas, blendModeId, opacity, drawSrcFn) {
+      const modeDef = Constants.BLEND_MODES.find((m) => m.id === blendModeId);
+      if (!modeDef || !modeDef.custom) {
+        const nativeOp = modeDef?.nativeOp || (modeDef?.supported ? blendModeId : 'source-over');
+        dstCtx.save();
+        dstCtx.globalAlpha = opacity;
+        dstCtx.globalCompositeOperation = nativeOp;
+        drawSrcFn(dstCtx);
+        dstCtx.restore();
+        return;
+      }
+
+      const w = dstCanvas.width, h = dstCanvas.height;
+      if (this._customBlendCanvas.width !== w || this._customBlendCanvas.height !== h) {
+        this._customBlendCanvas.width = w;
+        this._customBlendCanvas.height = h;
+      }
+      const sCtx = this._customBlendCtx;
+      sCtx.clearRect(0, 0, w, h);
+      drawSrcFn(sCtx);
+
+      const dstImg = dstCtx.getImageData(0, 0, w, h);
+      const srcImg = sCtx.getImageData(0, 0, w, h);
+      const bd = dstImg.data, sd = srcImg.data;
+      const mode = blendModeId;
+
+      for (let i = 0; i < bd.length; i += 4) {
+        const as = (sd[i + 3] / 255) * opacity;
+        if (as <= 0) continue;
+
+        const rs = sd[i], gs = sd[i + 1], bs = sd[i + 2];
+        if (mode === 'dissolve') {
+          const p = i >> 2;
+          const x = p % w, y = (p / w) | 0;
+          const hash = ((Math.imul(x * 73856093 ^ y * 19349663, 2654435761) >>> 0) / 4294967296);
+          if (hash < as) {
+            bd[i] = rs; bd[i + 1] = gs; bd[i + 2] = bs; bd[i + 3] = 255;
+          }
+          continue;
+        }
+
+        const ab = bd[i + 3] / 255;
+        if (ab <= 0) {
+          bd[i] = rs; bd[i + 1] = gs; bd[i + 2] = bs; bd[i + 3] = Math.round(as * 255);
+          continue;
+        }
+
+        const rb = bd[i], gb = bd[i + 1], bb = bd[i + 2];
+        let br = rs, bg = gs, bl = bs;
+
+        if (mode === 'linear-burn') {
+          br = Math.max(0, rb + rs - 255);
+          bg = Math.max(0, gb + gs - 255);
+          bl = Math.max(0, bb + bs - 255);
+        } else if (mode === 'darker-color') {
+          const lb = 0.299 * rb + 0.587 * gb + 0.114 * bb;
+          const ls = 0.299 * rs + 0.587 * gs + 0.114 * bs;
+          if (lb <= ls) { br = rb; bg = gb; bl = bb; }
+        } else if (mode === 'lighter-color') {
+          const lb = 0.299 * rb + 0.587 * gb + 0.114 * bb;
+          const ls = 0.299 * rs + 0.587 * gs + 0.114 * bs;
+          if (lb >= ls) { br = rb; bg = gb; bl = bb; }
+        } else if (mode === 'vivid-light') {
+          const vl = (cb, cs) => cs <= 128
+            ? (cs === 0 ? 0 : Math.max(0, 255 - ((255 - cb) * 255) / (2 * cs)))
+            : (cs === 255 ? 255 : Math.min(255, (cb * 255) / (2 * (255 - cs))));
+          br = vl(rb, rs); bg = vl(gb, gs); bl = vl(bb, bs);
+        } else if (mode === 'linear-light') {
+          br = Utils.clamp(rb + 2 * rs - 255, 0, 255);
+          bg = Utils.clamp(gb + 2 * gs - 255, 0, 255);
+          bl = Utils.clamp(bb + 2 * bs - 255, 0, 255);
+        } else if (mode === 'pin-light') {
+          const pl = (cb, cs) => (cs <= 128 ? Math.min(cb, 2 * cs) : Math.max(cb, 2 * cs - 255));
+          br = pl(rb, rs); bg = pl(gb, gs); bl = pl(bb, bs);
+        } else if (mode === 'hard-mix') {
+          br = (rb + rs) >= 255 ? 255 : 0;
+          bg = (gb + gs) >= 255 ? 255 : 0;
+          bl = (bb + bs) >= 255 ? 255 : 0;
+        } else if (mode === 'subtract') {
+          br = Math.max(0, rb - rs);
+          bg = Math.max(0, gb - gs);
+          bl = Math.max(0, bb - bs);
+        } else if (mode === 'divide') {
+          br = rs === 0 ? 255 : Math.min(255, (rb * 255) / rs);
+          bg = gs === 0 ? 255 : Math.min(255, (gb * 255) / gs);
+          bl = bs === 0 ? 255 : Math.min(255, (bb * 255) / bs);
+        }
+
+        const ao = as + ab * (1 - as);
+        const wB = (1 - as) * ab, wS = (1 - ab) * as, wM = as * ab;
+        bd[i] = Utils.clamp(Math.round((wB * rb + wS * rs + wM * br) / ao), 0, 255);
+        bd[i + 1] = Utils.clamp(Math.round((wB * gb + wS * gs + wM * bg) / ao), 0, 255);
+        bd[i + 2] = Utils.clamp(Math.round((wB * bb + wS * bs + wM * bl) / ao), 0, 255);
+        bd[i + 3] = Utils.clamp(Math.round(ao * 255), 0, 255);
+      }
+      dstCtx.putImageData(dstImg, 0, 0);
+    }
+
     _applyAdjustmentLayer(outCtx, outCanvas, doc, layer) {
       if (!PE.Adjustments || !layer.adjustment) return;
       const w = doc.width;
@@ -286,12 +389,10 @@
         }
 
         if (clippedChildren.length === 0) {
-          outCtx.save();
-          outCtx.globalAlpha = this.getEffectiveOpacity(doc, base);
-          const modeDef = Constants.BLEND_MODES.find((m) => m.id === base.blendMode);
-          outCtx.globalCompositeOperation = modeDef && modeDef.supported ? base.blendMode : 'source-over';
-          this._drawSingleLayer(outCtx, doc, base, useInteractive);
-          outCtx.restore();
+          this._compositeWithBlendMode(
+            outCtx, outCanvas, base.blendMode, this.getEffectiveOpacity(doc, base),
+            (ctx) => this._drawSingleLayer(ctx, doc, base, useInteractive)
+          );
         } else {
           if (this._clipGroupCanvas.width !== w || this._clipGroupCanvas.height !== h) {
             this._clipGroupCanvas.width = w;
@@ -309,12 +410,10 @@
 
           for (const child of clippedChildren) {
             if (!this.isLayerVisible(doc, child)) continue;
-            gCtx.save();
-            gCtx.globalAlpha = this.getEffectiveOpacity(doc, child);
-            const cMode = Constants.BLEND_MODES.find((m) => m.id === child.blendMode);
-            gCtx.globalCompositeOperation = cMode && cMode.supported ? child.blendMode : 'source-over';
-            this._drawSingleLayer(gCtx, doc, child, useInteractive);
-            gCtx.restore();
+            this._compositeWithBlendMode(
+              gCtx, this._clipGroupCanvas, child.blendMode, this.getEffectiveOpacity(doc, child),
+              (ctx) => this._drawSingleLayer(ctx, doc, child, useInteractive)
+            );
           }
 
           gCtx.save();
@@ -322,12 +421,10 @@
           gCtx.drawImage(this._clipMaskCanvas, 0, 0);
           gCtx.restore();
 
-          outCtx.save();
-          outCtx.globalAlpha = this.getEffectiveOpacity(doc, base);
-          const bMode = Constants.BLEND_MODES.find((m) => m.id === base.blendMode);
-          outCtx.globalCompositeOperation = bMode && bMode.supported ? base.blendMode : 'source-over';
-          outCtx.drawImage(this._clipGroupCanvas, 0, 0);
-          outCtx.restore();
+          this._compositeWithBlendMode(
+            outCtx, outCanvas, base.blendMode, this.getEffectiveOpacity(doc, base),
+            (ctx) => ctx.drawImage(this._clipGroupCanvas, 0, 0)
+          );
         }
 
         i = j;

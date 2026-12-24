@@ -6,11 +6,17 @@
   const { Events, Constants, Utils } = PE;
 
   /**
-   * レイヤー構造・ピクセル・マスク・スタイル・文字・調整レイヤー完全対応 Undo / Redo マネージャ
+   * レイヤー構造・ピクセル・マスク・スタイル・文字・調整レイヤー・非直線ヒストリー対応 Undo / Redo マネージャ
    */
   class HistoryManager {
     constructor() {
       this.maxStates = Constants.MAX_HISTORY_STATES;
+      this.allowNonLinear = false;
+    }
+
+    setNonLinear(enabled) {
+      this.allowNonLinear = !!enabled;
+      Events.emit('history:changed', { doc: PE.State.getActiveDocument() });
     }
 
     initDocument(doc, initialLabel = '新規ドキュメント') {
@@ -27,7 +33,7 @@
         doc.history = { entries: [], index: -1 };
       }
 
-      if (doc.history.index < doc.history.entries.length - 1) {
+      if (!this.allowNonLinear && doc.history.index < doc.history.entries.length - 1) {
         doc.history.entries = doc.history.entries.slice(0, doc.history.index + 1);
       }
 
@@ -45,6 +51,11 @@
 
       doc.history.index = doc.history.entries.length - 1;
       Events.emit('history:changed', { doc });
+    }
+
+    getPreviousSnapshot(doc = PE.State.getActiveDocument()) {
+      if (!doc || !doc.history || doc.history.index <= 0) return null;
+      return doc.history.entries[doc.history.index - 1]?.snapshot || null;
     }
 
     canUndo(doc = PE.State.getActiveDocument()) {

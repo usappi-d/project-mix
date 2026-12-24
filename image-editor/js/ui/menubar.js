@@ -5,6 +5,28 @@
   const PE = global.PhotoEditor;
   const { Events, Constants, Utils } = PE;
 
+  const EXTRA_EN = {
+    '開く (画像 / .pmix)...': 'Open (Image / .pmix)...',
+    'プロジェクトを保存 (.pmix)': 'Save Project (.pmix)',
+    'キャンバスサイズ...': 'Canvas Size...', 'キャンバスサイズ': 'Canvas Size',
+    'キャンバスを水平に反転': 'Flip Canvas Horizontal', 'キャンバスを垂直に反転': 'Flip Canvas Vertical',
+    'フェード...': 'Fade...', 'カット': 'Cut', 'コピー': 'Copy', '結合部分をコピー': 'Copy Merged',
+    'ペースト': 'Paste', '特殊ペースト': 'Paste Special', '同じ位置にペースト': 'Paste in Place',
+    '選択範囲内へペースト': 'Paste Into', '消去': 'Clear', '塗りつぶし...': 'Fill...', '境界線を描く...': 'Stroke...',
+    '切り抜き (選択範囲)': 'Crop (Selection)', 'トリミング...': 'Trim...', '複製': 'Duplicate...', '画像を適用...': 'Apply Image...',
+    '背景からレイヤーへ': 'Layer from Background', '選択範囲をコピーしたレイヤー': 'Layer via Copy',
+    '選択範囲をカットしたレイヤー': 'Layer via Cut', '非表示レイヤーを削除': 'Delete Hidden Layers',
+    'レイヤーカラー': 'Layer Color', '下のレイヤーと結合': 'Merge Down',
+    'スクリーンモード切替': 'Toggle Fullscreen Mode',
+    'フェード': 'Fade', '塗りつぶし': 'Fill', '境界線を描く': 'Stroke', 'トリミング': 'Trim', '画像を適用': 'Apply Image',
+    '内容:': 'Contents:', '描画色': 'Foreground Color', '背景色': 'Background Color',
+    'カスタムカラー': 'Color...', '50%グレー': '50% Gray', '透明部分の保護': 'Preserve Transparency',
+    '位置:': 'Location:', '内側': 'Inside', '中央': 'Center', '外側': 'Outside',
+    '基準カラー:': 'Based On:', '透明ピクセル': 'Transparent Pixels',
+    '左上ピクセルカラー': 'Top Left Pixel Color', '右下ピクセルカラー': 'Bottom Right Pixel Color',
+    'ソース:': 'Source:', '結合されたレイヤー': 'Merged', '反転': 'Invert'
+  };
+
   class MenuBarUI {
     constructor() {
       this.container = null;
@@ -16,16 +38,7 @@
     _t(str) {
       if (!PE.I18n) return str;
       const res = PE.I18n.translateText(str);
-      if (res === str && PE.I18n.lang === 'en') {
-        const extra = {
-          'キャンバスサイズ...': 'Canvas Size...',
-          'キャンバスサイズ': 'Canvas Size',
-          'キャンバスを水平に反転': 'Flip Canvas Horizontal',
-          'キャンバスを垂直に反転': 'Flip Canvas Vertical',
-          'キャンバス:': 'Background:'
-        };
-        if (extra[str]) return extra[str];
-      }
+      if (res === str && PE.I18n.lang === 'en' && EXTRA_EN[str]) return EXTRA_EN[str];
       return res;
     }
 
@@ -76,11 +89,19 @@
       PE.Preferences.applyAll();
     }
 
+    _toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+
     _getMenuSchema() {
       const doc = PE.State.getActiveDocument();
       const layer = PE.State.getActiveLayer(doc);
       const hasDoc = !!doc;
+      const hasSel = !!(doc && doc.selection?.active);
       const hasLastFilter = !!(PE.Filters && PE.Filters.lastApplied);
+      const hasClip = !!(PE.CanvasOps && PE.CanvasOps.hasClipboard());
+      const canFade = !!(PE.History?.canUndo(doc));
       const qFmt = PE.Preferences?.data?.quickExportFormat || 'png';
       const isFlipped = !!PE.Preferences?.data?.workspaceFlipped;
 
@@ -135,13 +156,19 @@
       const maskItems = [
         { label: 'すべてを表示', disabled: !hasDoc || !layer || layer.type === 'group', action: () => PE.CanvasOps.addLayerMask(doc, layer, 'reveal') },
         { label: 'すべてを隠す', disabled: !hasDoc || !layer || layer.type === 'group', action: () => PE.CanvasOps.addLayerMask(doc, layer, 'hide') },
-        { label: '選択範囲から作成', disabled: !hasDoc || !layer || !doc?.selection?.active, action: () => PE.CanvasOps.addLayerMask(doc, layer, 'from-selection') },
+        { label: '選択範囲から作成', disabled: !hasDoc || !layer || !hasSel, action: () => PE.CanvasOps.addLayerMask(doc, layer, 'from-selection') },
         { type: 'divider' },
         { label: 'マスクを反転', disabled: !hasDoc || !layer?.maskCanvas, action: () => PE.CanvasOps.invertLayerMask(doc, layer) },
         { label: 'マスクを有効/無効', disabled: !hasDoc || !layer?.maskCanvas, action: () => { layer.maskEnabled = layer.maskEnabled === false; Events.emit('layers:changed', { doc }); PE.Renderer.requestRender(); } },
         { label: 'マスクを適用', disabled: !hasDoc || !layer?.maskCanvas, action: () => PE.CanvasOps.applyLayerMask(doc, layer) },
         { label: 'マスクを削除', disabled: !hasDoc || !layer?.maskCanvas, action: () => PE.CanvasOps.deleteLayerMask(doc, layer) }
       ];
+
+      const colorLabelItems = (Constants.LAYER_COLORS || []).map((c) => ({
+        label: c.label,
+        disabled: !hasDoc || !layer,
+        action: () => PE.State.setLayerColorLabel(doc, layer.id, c.id)
+      }));
 
       return [
         {
@@ -167,7 +194,23 @@
           items: [
             { label: '取り消し', shortcut: 'Ctrl+Z', disabled: !PE.History?.canUndo(doc), action: () => PE.History.undo(doc) },
             { label: 'やり直し', shortcut: 'Ctrl+Shift+Z', disabled: !PE.History?.canRedo(doc), action: () => PE.History.redo(doc) },
+            { label: 'フェード...', shortcut: 'Shift+Ctrl+F', disabled: !canFade, action: () => this.openFadeModal(doc) },
             { type: 'divider' },
+            { label: 'カット', shortcut: 'Ctrl+X', disabled: !hasDoc || !layer, action: () => PE.CanvasOps?.clipboardCut(doc) },
+            { label: 'コピー', shortcut: 'Ctrl+C', disabled: !hasDoc || !layer, action: () => PE.CanvasOps?.clipboardCopy(doc, false) },
+            { label: '結合部分をコピー', shortcut: 'Ctrl+Shift+C', disabled: !hasDoc, action: () => PE.CanvasOps?.clipboardCopy(doc, true) },
+            { label: 'ペースト', shortcut: 'Ctrl+V', disabled: !hasDoc || !hasClip, action: () => PE.CanvasOps?.clipboardPaste(doc, 'normal') },
+            {
+              label: '特殊ペースト', disabled: !hasDoc || !hasClip,
+              children: [
+                { label: '同じ位置にペースト', shortcut: 'Ctrl+Shift+V', action: () => PE.CanvasOps?.clipboardPaste(doc, 'in-place') },
+                { label: '選択範囲内へペースト', disabled: !hasSel, action: () => PE.CanvasOps?.clipboardPaste(doc, 'into') }
+              ]
+            },
+            { label: '消去', shortcut: 'Del', disabled: !hasDoc || !layer, action: () => PE.CanvasOps?.clearSelection(doc) },
+            { type: 'divider' },
+            { label: '塗りつぶし...', shortcut: 'Shift+F5', disabled: !hasDoc || !layer, action: () => this.openFillModal(doc) },
+            { label: '境界線を描く...', disabled: !hasDoc || !layer, action: () => this.openStrokeModal(doc) },
             { label: '描画色で塗りつぶし', shortcut: 'Alt+Back', disabled: !hasDoc || !layer, action: () => this._fillActiveLayer(PE.State.fgColor, '描画色で塗りつぶし') },
             { label: '背景色で塗りつぶし', shortcut: 'Ctrl+Back', disabled: !hasDoc || !layer, action: () => this._fillActiveLayer(PE.State.bgColor, '背景色で塗りつぶし') },
             { type: 'divider' },
@@ -210,16 +253,25 @@
                 { label: 'キャンバスを水平に反転', action: () => this._flipDocument(true, false) },
                 { label: 'キャンバスを垂直に反転', action: () => this._flipDocument(false, true) }
               ]
-            }
+            },
+            { label: '切り抜き (選択範囲)', disabled: !hasDoc || !hasSel, action: () => PE.CanvasOps?.cropToSelection(doc) },
+            { label: 'トリミング...', disabled: !hasDoc, action: () => this.openTrimModal(doc) },
+            { type: 'divider' },
+            { label: '複製...', disabled: !hasDoc, action: () => PE.State.duplicateDocument(doc) },
+            { label: '画像を適用...', disabled: !hasDoc || !layer, action: () => this.openApplyImageModal(doc) }
           ]
         },
         {
           id: 'layer', label: 'レイヤー(L)',
           items: [
             { label: '新規レイヤー', shortcut: 'Ctrl+Shift+N', disabled: !hasDoc, action: () => PE.State.addLayer(doc) },
+            { label: '背景からレイヤーへ', disabled: !hasDoc || !layer?.isBackground, action: () => PE.State.convertBackgroundToLayer(doc) },
             { label: '新規調整レイヤー (非破壊)', disabled: !hasDoc, children: newAdjLayerItems },
-            { label: 'レイヤーを複製', shortcut: 'Ctrl+J', disabled: !hasDoc || !layer, action: () => PE.State.duplicateLayer(doc, layer.id) },
+            { label: '選択範囲をコピーしたレイヤー', shortcut: 'Ctrl+J', disabled: !hasDoc || !layer, action: () => PE.State.duplicateSelectionOrLayer(doc) },
+            { label: '選択範囲をカットしたレイヤー', shortcut: 'Ctrl+Shift+J', disabled: !hasDoc || !layer || !hasSel, action: () => PE.State.cutSelectionToLayer(doc) },
             { label: 'レイヤーを削除', disabled: !hasDoc || !layer || doc.layers.length <= 1, action: () => PE.State.removeLayer(doc, layer.id) },
+            { label: '非表示レイヤーを削除', disabled: !hasDoc || doc.layers.length <= 1, action: () => PE.State.deleteHiddenLayers(doc) },
+            { label: 'レイヤーカラー', disabled: !hasDoc || !layer, children: colorLabelItems },
             { type: 'divider' },
             { label: 'レイヤースタイル', disabled: !hasDoc || !layer, children: styleChildren },
             { label: 'レイヤーマスク', disabled: !hasDoc || !layer, children: maskItems },
@@ -227,6 +279,7 @@
             { label: 'レイヤーをキャンバスに合わせる [GIMP]', disabled: !hasDoc || !layer || layer.type === 'group', action: () => PE.CanvasOps?.fitLayerToCanvas(doc, layer) },
             { type: 'divider' },
             { label: 'グループ化', shortcut: 'Ctrl+G', disabled: !hasDoc, action: () => Events.emit('action:trigger', { action: 'layer-group' }) },
+            { label: '下のレイヤーと結合', shortcut: 'Ctrl+E', disabled: !hasDoc || !layer || doc.layers.indexOf(layer) <= 0, action: () => PE.State.mergeDown(doc) },
             { label: '表示レイヤーを結合', disabled: !hasDoc || doc.layers.length <= 1, action: () => this._mergeVisibleLayers(doc) },
             { label: '画像を統合', disabled: !hasDoc || doc.layers.length <= 1, action: () => this._flattenDocument(doc) }
           ]
@@ -246,7 +299,7 @@
             { label: '再選択', shortcut: 'Ctrl+Shift+D', disabled: !hasDoc, action: () => Events.emit('action:trigger', { action: 'select-reselect' }) },
             { label: '選択範囲を反転', shortcut: 'Ctrl+Shift+I', disabled: !hasDoc, action: () => Events.emit('action:trigger', { action: 'select-inverse' }) },
             { type: 'divider' },
-            { label: '選択範囲を調整 (ぼかし等)...', disabled: !hasDoc || !doc?.selection?.active, action: () => this.openSelectRefineModal() }
+            { label: '選択範囲を調整 (ぼかし等)...', disabled: !hasDoc || !hasSel, action: () => this.openSelectRefineModal() }
           ]
         },
         {
@@ -269,6 +322,7 @@
             { type: 'divider' },
             { label: doc?.viewport?.mirrorX ? '表示を左右反転 [Krita: ON]' : '表示を左右反転 [Krita]', shortcut: 'Alt+M', disabled: !hasDoc, action: () => PE.Renderer.toggleMirrorView(doc) },
             { label: '回転をリセット', disabled: !hasDoc, action: () => PE.Renderer.resetRotation(doc) },
+            { label: 'スクリーンモード切替', shortcut: 'F', action: () => this._toggleFullscreen() },
             { type: 'divider' },
             { label: doc?.showRulers ? '定規 [ON]' : '定規 [OFF]', shortcut: 'Ctrl+R', disabled: !hasDoc, action: () => PE.Guides?.toggleRulers(doc) },
             { label: doc?.snap ? 'スナップ [ON]' : 'スナップ [OFF]', disabled: !hasDoc, action: () => { doc.snap = !doc.snap; Events.emit('status:notice', { message: `スナップ: ${doc.snap ? 'ON' : 'OFF'}` }); } },
@@ -319,14 +373,118 @@
       ];
     }
 
+    openFillModal(doc) {
+      if (!doc || !PE.CanvasOps) return;
+      const wrap = document.createElement('div'); wrap.className = 'form-grid';
+      wrap.innerHTML = `
+        <label>内容:</label>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="fl-content" style="flex:1;"><option value="fg">描画色</option><option value="bg">背景色</option><option value="custom">カスタムカラー</option><option value="gray50">50%グレー</option><option value="black">黒</option><option value="white">白</option></select>
+          <input id="fl-col" type="color" value="${PE.State.fgColor || '#3574b8'}" />
+        </div>
+        <label>描画モード:</label>
+        <select id="fl-mode">${Constants.BLEND_MODES.map((m) => `<option value="${m.id}">${Utils.escapeHtml(m.label)}</option>`).join('')}</select>
+        <label>不透明度 (%):</label>
+        <input id="fl-op" type="number" min="1" max="100" value="100" />
+        <label>透明部分の保護:</label>
+        <input id="fl-pt" type="checkbox" />
+      `;
+      this.openModal('塗りつぶし', wrap, [
+        { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
+        { label: 'OK', className: 'btn-primary', onClick: () => {
+          PE.CanvasOps.fillWithOptions(doc, {
+            content: wrap.querySelector('#fl-content').value,
+            customColor: wrap.querySelector('#fl-col').value,
+            blendMode: wrap.querySelector('#fl-mode').value,
+            opacity: Utils.clamp(parseInt(wrap.querySelector('#fl-op').value, 10) || 100, 1, 100),
+            preserveTransparent: wrap.querySelector('#fl-pt').checked
+          });
+          this.closeModal();
+        } }
+      ]);
+    }
+
+    openStrokeModal(doc) {
+      if (!doc || !PE.CanvasOps) return;
+      const wrap = document.createElement('div'); wrap.className = 'form-grid';
+      wrap.innerHTML = `
+        <label>幅 (px):</label><input id="st-w" type="number" min="1" max="100" value="4" />
+        <label>カラー:</label><input id="st-col" type="color" value="${PE.State.fgColor || '#ffffff'}" />
+        <label>位置:</label><select id="st-pos"><option value="inside">内側</option><option value="center" selected>中央</option><option value="outside">外側</option></select>
+        <label>描画モード:</label><select id="st-mode">${Constants.BLEND_MODES.map((m) => `<option value="${m.id}">${Utils.escapeHtml(m.label)}</option>`).join('')}</select>
+        <label>不透明度 (%):</label><input id="st-op" type="number" min="1" max="100" value="100" />
+      `;
+      this.openModal('境界線を描く', wrap, [
+        { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
+        { label: 'OK', className: 'btn-primary', onClick: () => {
+          PE.CanvasOps.strokeSelectionOrLayer(doc, {
+            width: parseInt(wrap.querySelector('#st-w').value, 10) || 4,
+            color: wrap.querySelector('#st-col').value,
+            position: wrap.querySelector('#st-pos').value,
+            blendMode: wrap.querySelector('#st-mode').value,
+            opacity: Utils.clamp(parseInt(wrap.querySelector('#st-op').value, 10) || 100, 1, 100)
+          });
+          this.closeModal();
+        } }
+      ]);
+    }
+
+    openFadeModal(doc) {
+      if (!doc || !PE.History?.canUndo(doc) || !PE.CanvasOps) return;
+      const wrap = document.createElement('div'); wrap.className = 'form-grid';
+      wrap.innerHTML = `
+        <label>不透明度 (%):</label><input id="fd-op" type="number" min="0" max="100" value="50" />
+        <label>描画モード:</label><select id="fd-mode">${Constants.BLEND_MODES.map((m) => `<option value="${m.id}">${Utils.escapeHtml(m.label)}</option>`).join('')}</select>
+      `;
+      this.openModal('フェード', wrap, [
+        { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
+        { label: 'OK', className: 'btn-primary', onClick: () => {
+          PE.CanvasOps.fadeLastOperation(doc, Utils.clamp(parseInt(wrap.querySelector('#fd-op').value, 10) || 0, 0, 100), wrap.querySelector('#fd-mode').value);
+          this.closeModal();
+        } }
+      ]);
+    }
+
+    openTrimModal(doc) {
+      if (!doc || !PE.CanvasOps) return;
+      const wrap = document.createElement('div'); wrap.className = 'form-grid';
+      wrap.innerHTML = `<label>基準カラー:</label><select id="tr-mode"><option value="transparent">透明ピクセル</option><option value="top-left">左上ピクセルカラー</option><option value="bottom-right">右下ピクセルカラー</option></select>`;
+      this.openModal('トリミング', wrap, [
+        { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
+        { label: 'OK', className: 'btn-primary', onClick: () => { PE.CanvasOps.trimDocument(doc, wrap.querySelector('#tr-mode').value); this.closeModal(); } }
+      ]);
+    }
+
+    openApplyImageModal(doc) {
+      if (!doc || !PE.CanvasOps) return;
+      const optsHtml = [`<option value="merged">結合されたレイヤー</option>`]
+        .concat(doc.layers.filter((l) => l.type !== 'group' && l.type !== 'adjustment').map((l) => `<option value="${l.id}">${Utils.escapeHtml(l.name)}</option>`))
+        .join('');
+      const wrap = document.createElement('div'); wrap.className = 'form-grid';
+      wrap.innerHTML = `
+        <label>ソース:</label><select id="ai-src">${optsHtml}</select>
+        <label>反転:</label><input id="ai-inv" type="checkbox" />
+        <label>描画モード:</label><select id="ai-mode">${Constants.BLEND_MODES.map((m) => `<option value="${m.id}" ${m.id === 'multiply' ? 'selected' : ''}>${Utils.escapeHtml(m.label)}</option>`).join('')}</select>
+        <label>不透明度 (%):</label><input id="ai-op" type="number" min="1" max="100" value="100" />
+      `;
+      this.openModal('画像を適用', wrap, [
+        { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
+        { label: 'OK', className: 'btn-primary', onClick: () => {
+          PE.CanvasOps.applyImage(doc, {
+            sourceLayerId: wrap.querySelector('#ai-src').value,
+            invert: wrap.querySelector('#ai-inv').checked,
+            blendMode: wrap.querySelector('#ai-mode').value,
+            opacity: Utils.clamp(parseInt(wrap.querySelector('#ai-op').value, 10) || 100, 1, 100)
+          });
+          this.closeModal();
+        } }
+      ]);
+    }
+
     openSelectRefineModal() {
       const doc = PE.State.getActiveDocument();
-      if (!doc || !doc.selection?.active || !PE.Selection) {
-        Events.emit('status:notice', { message: '先に選択範囲を作成してください。' });
-        return;
-      }
-      const wrap = document.createElement('div');
-      wrap.className = 'form-grid';
+      if (!doc || !doc.selection?.active || !PE.Selection) { Events.emit('status:notice', { message: '先に選択範囲を作成してください。' }); return; }
+      const wrap = document.createElement('div'); wrap.className = 'form-grid';
       wrap.innerHTML = `<label>境界をぼかす (px):</label><input id="sr-feather" type="number" min="0" max="100" value="0" /><label>出力先:</label><select id="sr-out"><option value="selection">選択範囲を更新</option><option value="mask">選択中レイヤーのマスクにする</option></select>`;
       this.openModal('選択範囲を調整', wrap, [
         { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
@@ -348,8 +506,7 @@
 
     openPreferencesModal() {
       if (!PE.Preferences) return;
-      const p = PE.Preferences.data;
-      const isEn = PE.I18n?.lang === 'en';
+      const p = PE.Preferences.data, isEn = PE.I18n?.lang === 'en';
       const wrap = document.createElement('div'); wrap.className = 'form-grid';
       wrap.innerHTML = `
         <label>UI言語 (Language):</label>
@@ -366,8 +523,7 @@
       this.openModal('環境設定', wrap, [
         { label: 'キャンセル', className: 'btn-secondary', onClick: () => this.closeModal() },
         { label: 'OK', className: 'btn-primary', onClick: () => {
-          p.language = wrap.querySelector('#pref-lang').value;
-          p.theme = wrap.querySelector('#pref-theme').value;
+          p.language = wrap.querySelector('#pref-lang').value; p.theme = wrap.querySelector('#pref-theme').value;
           p.toolBarCols = wrap.querySelector('#pref-tbcols').value === '2' ? 2 : 1;
           p.workspaceFlipped = wrap.querySelector('#pref-flip').checked;
           p.historyStates = Utils.clamp(parseInt(wrap.querySelector('#pref-hist').value, 10) || 50, 10, 200);
@@ -499,9 +655,7 @@
       const doc = PE.State.getActiveDocument(), layer = PE.State.getActiveLayer(doc);
       if (!doc || !layer || !PE.Styles) return;
       const styles = PE.Styles.getLayerStyles(layer);
-      if (styles[styleId] && !styles[styleId].enabled) {
-        PE.Styles.updateStyle(doc, layer.id, styleId, { enabled: true }, false);
-      }
+      if (styles[styleId] && !styles[styleId].enabled) PE.Styles.updateStyle(doc, layer.id, styleId, { enabled: true }, false);
       PE.UI.Panels?._openQuickStyleModal?.(styleId);
     }
 
@@ -567,7 +721,7 @@
       PE.Renderer.renderDocumentToCanvas(doc, merged.canvas, { includeInteractivePreviews: false });
       const remaining = doc.layers.filter((l) => !l.visible && l.type !== 'group');
       remaining.unshift(merged);
-      doc.layers = remaining; doc.activeLayerId = merged.id; doc.dirty = true;
+      doc.layers = remaining; doc.activeLayerId = merged.id; doc.selectedLayerIds = [merged.id]; doc.dirty = true;
       if (PE.History) PE.History.push(doc, '表示レイヤーを結合');
       Events.emit('layers:changed', { doc }); Events.emit('viewport:render-request', { doc });
     }
@@ -578,7 +732,7 @@
       const tmp = document.createElement('canvas'); tmp.width = doc.width; tmp.height = doc.height;
       PE.Renderer.renderDocumentToCanvas(doc, tmp, { includeInteractivePreviews: false });
       const mCtx = merged.canvas.getContext('2d'); mCtx.fillStyle = '#ffffff'; mCtx.fillRect(0, 0, doc.width, doc.height); mCtx.drawImage(tmp, 0, 0);
-      doc.layers = [merged]; doc.activeLayerId = merged.id; doc.dirty = true;
+      doc.layers = [merged]; doc.activeLayerId = merged.id; doc.selectedLayerIds = [merged.id]; doc.dirty = true;
       if (PE.History) PE.History.push(doc, '画像を統合');
       Events.emit('layers:changed', { doc }); Events.emit('viewport:render-request', { doc });
     }

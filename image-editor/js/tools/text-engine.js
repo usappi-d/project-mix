@@ -1,4 +1,4 @@
-// js/tools/text-engine.js
+// image-editor/js/tools/text-engine.js
 (function (global) {
   'use strict';
 
@@ -50,7 +50,8 @@
           lineHeight: 1.3,
           letterSpacing: 0,
           warpStyle: 'none',
-          warpBend: 35
+          warpBend: 35,
+          asMask: false
         };
       }
     }
@@ -63,6 +64,16 @@
 
       this._showTextModal('新規テキスト作成', data, (confirmed) => {
         Object.assign(PE.State.toolOptions.text, confirmed);
+        if (confirmed.asMask && PE.Selection) {
+          const tmpLayer = { textData: confirmed, canvas: document.createElement('canvas') };
+          this.renderTextLayer(tmpLayer);
+          const selMask = document.createElement('canvas');
+          selMask.width = doc.width; selMask.height = doc.height;
+          selMask.getContext('2d').drawImage(tmpLayer.canvas, Math.round(docPt.x), Math.round(docPt.y));
+          PE.Selection.commitMask(doc, selMask, 'new', 0);
+          Events.emit('status:notice', { message: '文字マスク（選択範囲）を作成しました' });
+          return;
+        }
         const layer = PE.State.addLayer(doc, {
           name: confirmed.text.split('\n')[0].slice(0, 18) || 'テキスト',
           width: 100, height: 60,
@@ -75,12 +86,12 @@
         if (PE.History) PE.History.push(doc, `文字入力 (${layer.name})`);
         Events.emit('layers:changed', { doc });
         PE.Renderer.requestRender();
-      });
+      }, true);
     }
 
     openEditDialog(doc, layer) {
       if (!doc || !layer || !layer.textData || !PE.UI.MenuBar) return;
-      const data = { strokeEnabled: false, strokeColor: '#000000', strokeWidth: 3, shadowEnabled: false, shadowColor: '#000000', shadowBlur: 6, ...layer.textData };
+      const data = { strokeEnabled: false, strokeColor: '#000000', strokeWidth: 3, shadowEnabled: false, shadowColor: '#000000', shadowBlur: 6, asMask: false, ...layer.textData };
       this._showTextModal(`テキスト編集: ${layer.name}`, data, (confirmed) => {
         layer.textData = confirmed;
         layer.name = confirmed.text.split('\n')[0].slice(0, 18) || 'テキスト';
@@ -89,10 +100,10 @@
         if (PE.History) PE.History.push(doc, `テキスト編集 (${layer.name})`);
         Events.emit('layers:changed', { doc });
         PE.Renderer.requestRender();
-      });
+      }, false);
     }
 
-    _showTextModal(title, data, onCommit) {
+    _showTextModal(title, data, onCommit, allowMaskOption = false) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'display:flex;flex-direction:column;gap:10px;min-width:440px;';
 
@@ -146,6 +157,7 @@
           <select id="tx-warp" style="flex:1;"><option value="none">なし</option><option value="arc">円弧</option><option value="flag">旗</option><option value="wave">波形</option><option value="bulge">膨張</option></select>
           <input id="tx-bend" type="number" min="-100" max="100" value="${data.warpBend || 35}" style="width:58px;" />
         </div>
+        ${allowMaskOption ? `<label>出力モード:</label><select id="tx-output"><option value="layer">通常テキストレイヤー</option><option value="mask" ${data.asMask ? 'selected' : ''}>文字マスク (選択範囲を作成)</option></select>` : ''}
       `;
 
       const fontSel = grid.querySelector('#tx-font'), customInp = grid.querySelector('#tx-font-custom');
@@ -171,7 +183,8 @@
         shadowColor: grid.querySelector('#tx-shadow-col').value,
         shadowBlur: Utils.clamp(parseInt(grid.querySelector('#tx-shadow-blur').value, 10) || 0, 0, 40),
         warpStyle: grid.querySelector('#tx-warp').value,
-        warpBend: Utils.clamp(parseInt(grid.querySelector('#tx-bend').value, 10) || 0, -100, 100)
+        warpBend: Utils.clamp(parseInt(grid.querySelector('#tx-bend').value, 10) || 0, -100, 100),
+        asMask: allowMaskOption ? grid.querySelector('#tx-output').value === 'mask' : false
       });
 
       const updatePreview = () => {
