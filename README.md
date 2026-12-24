@@ -10,7 +10,7 @@ A lightweight, free, browser-based **3-in-1 creative suite** (Image / 3D / Video
 Designed as a fast, installation-free alternative to heavy desktop software. Currently focusing on the **Image Editor** module, with plans to integrate all modules into a standalone desktop app (`.exe`) in the future.
 
 ### Live Demo
-* **Image Editor:** https://usappi-d.github.io/project-mix/image-editor/?test=6
+* **Image Editor:** https://usappi-d.github.io/project-mix/image-editor
 
 ### Features (Image Editor)
 * Runs directly in your browser (no installation required)
