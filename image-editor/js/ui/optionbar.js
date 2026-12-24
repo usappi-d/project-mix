@@ -296,12 +296,28 @@
       const s = PE.Transform.session;
       this.container.innerHTML = '';
       const badge = document.createElement('div'); badge.className = 'opt-tool-badge'; badge.innerHTML = `<span>${Utils.escapeHtml(this._t('自由変形 (Ctrl+T)'))}</span>`;
+      const wf = this._num('W:', Math.round(s.w), 1, 16384, 1, 'px', (v) => {
+        if (s.keepAspect) {
+          s.h = Math.max(1, Math.round(v / (s.w / Math.max(1, s.h))));
+          const hi = document.getElementById('opt-tx-h'); if (hi) hi.value = s.h;
+        }
+        s.w = v; PE.Renderer.requestRender();
+      }, 'opt-num-sm');
+      wf.querySelector('input').id = 'opt-tx-w';
+      const hf = this._num('H:', Math.round(s.h), 1, 16384, 1, 'px', (v) => {
+        if (s.keepAspect) {
+          s.w = Math.max(1, Math.round(v * (s.w / Math.max(1, s.h))));
+          const wi = document.getElementById('opt-tx-w'); if (wi) wi.value = s.w;
+        }
+        s.h = v; PE.Renderer.requestRender();
+      }, 'opt-num-sm');
+      hf.querySelector('input').id = 'opt-tx-h';
+
       this.container.append(
         badge,
         this._num('X:', Math.round(s.cx), -16384, 16384, 1, 'px', (v) => { s.cx = v; PE.Renderer.requestRender(); }, 'opt-num-sm'),
         this._num('Y:', Math.round(s.cy), -16384, 16384, 1, 'px', (v) => { s.cy = v; PE.Renderer.requestRender(); }, 'opt-num-sm'),
-        this._num('W:', Math.round(s.w), 1, 16384, 1, 'px', (v) => { if (s.keepAspect) s.h = Math.max(1, Math.round(v / (s.w / Math.max(1, s.h)))); s.w = v; this.render(); PE.Renderer.requestRender(); }, 'opt-num-sm'),
-        this._num('H:', Math.round(s.h), 1, 16384, 1, 'px', (v) => { if (s.keepAspect) s.w = Math.max(1, Math.round(v * (s.w / Math.max(1, s.h)))); s.h = v; this.render(); PE.Renderer.requestRender(); }, 'opt-num-sm'),
+        wf, hf,
         this._chk('縦横比維持', s.keepAspect, (v) => { s.keepAspect = v; }),
         this._num('回転:', Math.round(s.rotation), -180, 180, 1, '°', (v) => { s.rotation = Utils.normalizeAngle(v); PE.Renderer.requestRender(); }),
         this._createDivider(),
@@ -533,8 +549,18 @@
     _numRaw(label, val, min, max, step, unit, fn, cls = 'opt-num-xs') {
       const g = document.createElement('div'); g.className = 'opt-group';
       const sp = document.createElement('span'); sp.textContent = label;
+      sp.title = this._isEn() ? 'Drag horizontally to adjust' : '左右にドラッグして数値変更';
       const i = document.createElement('input'); i.type = 'number'; i.className = cls; i.value = val; i.min = min; i.max = max; i.step = step;
-      i.addEventListener('change', (e) => { const v = Utils.clamp(parseFloat(e.target.value) || 0, min, max); e.target.value = v; fn(v); });
+      const applyNum = (raw, isCommit) => {
+        const parsed = parseFloat(raw);
+        if (Number.isNaN(parsed)) { if (!isCommit) return; }
+        const v = Utils.clamp(Number.isNaN(parsed) ? 0 : parsed, min, max);
+        if (isCommit) i.value = v;
+        fn(v);
+        PE.Renderer?.requestRender();
+      };
+      i.addEventListener('input', (e) => applyNum(e.target.value, false));
+      i.addEventListener('change', (e) => applyNum(e.target.value, true));
       g.append(sp, i);
       if (unit) { const u = document.createElement('span'); u.textContent = unit; g.appendChild(u); }
       return g;

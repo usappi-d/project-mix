@@ -15,6 +15,7 @@
       this.contextTaskBarEl = null;
       this._sessionReady = false;
       this._saveTimer = null;
+      this._scrub = null;
     }
 
     init() {
@@ -41,6 +42,7 @@
 
       this._bindGlobalControls();
       this._bindShortcuts();
+      this._bindScrubbyNumbers();
       this._bindSessionAutoSave();
 
       Events.on('document:created', () => this.renderDocumentTabs());
@@ -52,6 +54,107 @@
 
       this._syncLangButton();
       this._restoreOrInit();
+    }
+
+    _bindScrubbyNumbers() {
+      if (!document.getElementById('scrubby-num-style')) {
+        const st = document.createElement('style');
+        st.id = 'scrubby-num-style';
+        st.textContent = `.opt-group>span:has(+input[type="number"]),.layers-opacity-box>span:has(+input[type="number"]),.form-grid>label:has(+input[type="number"]){cursor:ew-resize;}`;
+        document.head.appendChild(st);
+      }
+
+      const resolveTargetInput = (target) => {
+        if (!target || target.nodeType !== 1) return null;
+        if (target.tagName === 'INPUT' && target.type === 'number' && !target.disabled && !target.readOnly) {
+          return { input: target, fromInput: true };
+        }
+        const tag = target.tagName;
+        if (tag === 'SPAN' || tag === 'LABEL') {
+          const next = target.nextElementSibling;
+          if (next && next.tagName === 'INPUT' && next.type === 'number' && !next.disabled && !next.readOnly) {
+            return { input: next, fromInput: false };
+          }
+          if (tag === 'LABEL' && next && next.tagName === 'DIV') {
+            const innerNum = next.querySelector('input[type="number"]:not(:disabled):not([readonly])');
+            if (innerNum) return { input: innerNum, fromInput: false };
+          }
+        }
+        return null;
+      };
+
+      document.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const found = resolveTargetInput(e.target);
+        if (!found) return;
+        const { input, fromInput } = found;
+        if (fromInput) {
+          const rect = input.getBoundingClientRect();
+          if (e.clientX >= rect.right - 16) return;
+        } else {
+          e.preventDefault();
+        }
+        const rawStep = parseFloat(input.step);
+        const step = (!Number.isNaN(rawStep) && rawStep > 0) ? rawStep : 1;
+        const decimals = (String(step).split('.')[1] || '').length;
+        const min = input.min !== '' && !Number.isNaN(parseFloat(input.min)) ? parseFloat(input.min) : -Infinity;
+        const max = input.max !== '' && !Number.isNaN(parseFloat(input.max)) ? parseFloat(input.max) : Infinity;
+
+        this._scrub = {
+          input,
+          fromInput,
+          startX: e.clientX,
+          startVal: parseFloat(input.value) || 0,
+          step,
+          decimals,
+          min,
+          max,
+          active: !fromInput,
+          changed: false,
+          lastVal: parseFloat(input.value) || 0
+        };
+        if (!fromInput) {
+          document.body.style.cursor = 'ew-resize';
+        }
+      });
+
+      global.addEventListener('pointermove', (e) => {
+        const s = this._scrub;
+        if (!s) return;
+        const dx = e.clientX - s.startX;
+        if (!s.active) {
+          if (Math.abs(dx) < 4) return;
+          s.active = true;
+          s.input.blur();
+          document.body.style.cursor = 'ew-resize';
+        }
+        e.preventDefault();
+        const pxPerStep = s.step < 1 ? 4 : 2;
+        const mult = e.shiftKey ? 5 : (e.altKey ? 0.2 : 1);
+        const steps = Math.round((dx / pxPerStep) * mult);
+        const raw = s.startVal + steps * s.step;
+        const rounded = Number(raw.toFixed(s.decimals));
+        const nextVal = Utils.clamp(rounded, s.min, s.max);
+        if (nextVal !== s.lastVal) {
+          s.lastVal = nextVal;
+          s.changed = true;
+          s.input.value = String(nextVal);
+          s.input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+
+      const finishScrub = () => {
+        const s = this._scrub;
+        if (!s) return;
+        this._scrub = null;
+        document.body.style.cursor = '';
+        if (s.active && s.changed) {
+          s.input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      };
+
+      global.addEventListener('pointerup', finishScrub);
+      global.addEventListener('pointercancel', finishScrub);
     }
 
     async _restoreOrInit() {
