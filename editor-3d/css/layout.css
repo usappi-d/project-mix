@@ -7,101 +7,82 @@
   background: var(--bg-app);
 }
 
-/* 1st Row: Top Menu Bar (height: 28px, #323232, border-bottom: 1px solid #1a1a1a, padding: 0 8px) */
-#menu-bar,
-.e3d-topbar {
+/* 1. Top Menu Bar (#menu-bar) - exact match with image-editor */
+#menu-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 28px;
   padding: 0 8px;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  flex-shrink: 0;
   gap: 8px;
-}
-
-.e3d-topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  background-color: #323232;
+  border-bottom: 1px solid #1a1a1a;
   flex-shrink: 0;
 }
 
+.e3d-topbar-left,
 .e3d-topbar-right {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 6px;
   min-width: 0;
-  flex: 1 1 auto;
 }
 
-/* Brand Logo Only (24x24px, transparent, no border, padding 0) */
 .app-brand {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  margin: 0;
-  background: transparent;
-  border: none;
+  margin-right: 2px;
   flex-shrink: 0;
 }
 
 .brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 24px;
   height: 24px;
   padding: 0;
-  background: transparent;
   border: none;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .brand-logo-img {
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
-  background: transparent;
-  border: none;
 }
 
 .brand-logo-fallback {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 700;
+  color: #e2e2e2;
 }
 
-.e3d-menubar {
+.menu-items {
   display: flex;
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
 }
 
-.e3d-menu-trigger {
-  height: 22px;
-  padding: 0 8px;
-  background: transparent;
-  border: 1px solid transparent;
+.menu-root-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
   border-radius: 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e2e2;
   cursor: pointer;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
   white-space: nowrap;
 }
 
-.e3d-menu-trigger:hover,
-.e3d-menu-trigger.is-open {
-  background: var(--bg-surface-elevated);
-  border-color: var(--border-control);
+.menu-root-btn:hover,
+.menu-root-btn.is-open {
+  background-color: #484848;
+  border-color: #525252;
 }
 
 .e3d-workspace-tabs {
@@ -110,9 +91,9 @@
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-right: 6px;
-  padding-right: 8px;
-  border-right: 1px solid var(--border-panel);
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid #424242;
   min-width: 0;
 }
 
@@ -121,28 +102,28 @@
 }
 
 .e3d-ws-tab {
-  height: 22px;
-  padding: 0 7px;
+  height: 20px;
+  padding: 2px 8px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
-  color: var(--text-secondary);
+  color: #b8b8b8;
   cursor: pointer;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
   white-space: nowrap;
 }
 
 .e3d-ws-tab:hover {
-  color: var(--text-primary);
-  background: var(--bg-surface-hover);
+  color: #e2e2e2;
+  background-color: #484848;
 }
 
 .e3d-ws-tab.is-active {
-  background: var(--bg-surface-active);
-  border-color: var(--border-panel);
-  color: var(--text-primary);
+  background-color: #242424;
+  border-color: #525252;
+  color: #ffffff;
 }
 
 .e3d-scene-selector {
@@ -151,17 +132,28 @@
   gap: 4px;
 }
 
-/* 2nd Row: Tool Options Bar (height: 34px, #323232, border-bottom: 1px solid #1a1a1a, padding: 0 10px) */
-.e3d-toolsettings {
+/* 2. Option Bar (#option-bar) - exact match with image-editor */
+#option-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 34px;
   padding: 0 10px;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
-  flex-shrink: 0;
   gap: 10px;
+  background-color: #323232;
+  border-bottom: 1px solid #1a1a1a;
+  flex-shrink: 0;
+}
+
+#option-bar input,
+#option-bar select {
+  height: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #1d1d1d;
+  border: 1px solid #525252;
+  color: #e2e2e2;
+  border-radius: 2px;
 }
 
 .e3d-ts-group {
@@ -176,60 +168,101 @@
   display: flex;
   min-height: 0;
   min-width: 0;
-  background: var(--bg-app);
+  background: #222222;
 }
 
-/* Left Toolbar (width: 46px, #323232, border-right: 1px solid #1a1a1a) */
-.e3d-toolbar {
+/* 3. Left Tool Bar (#tool-bar) - exact match with image-editor */
+#tool-bar {
   width: 46px;
-  flex-shrink: 0;
-  background: var(--bg-surface);
-  border-right: 1px solid var(--border-subtle);
-  padding: 6px 5px;
+  padding: 5px 0 8px;
+  background-color: #323232;
+  border-right: 1px solid #1a1a1a;
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex-shrink: 0;
   overflow-y: auto;
+}
+
+#tool-bar.two-cols {
+  width: 82px;
+}
+
+.toolbar-cols-toggle {
+  width: 34px;
+  height: 16px;
+  margin-bottom: 5px;
+  padding: 0;
+  background: #2a2a2a;
+  border: 1px solid #525252;
+  border-radius: 2px;
+  color: #b8b8b8;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.toolbar-cols-toggle:hover {
+  background-color: #484848;
+  color: #e2e2e2;
 }
 
 .e3d-toolbar-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: 100%;
   align-items: center;
+  width: 100%;
 }
 
-.e3d-tool-btn {
+#tool-bar.two-cols .e3d-toolbar-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 4px;
+  padding: 0 4px;
+}
+
+.tool-btn {
   width: 34px;
   height: 30px;
-  display: flex;
+  margin-bottom: 3px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: #b8b8b8;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-control);
-  border-radius: 2px;
-  color: var(--text-primary);
   cursor: pointer;
-  padding: 0;
+  flex-shrink: 0;
 }
 
-.e3d-tool-btn .e3d-svg {
+.tool-btn svg {
   width: 18px;
   height: 18px;
+  display: block;
 }
 
-.e3d-tool-btn:hover {
-  background: var(--bg-surface-hover);
+.tool-btn:hover {
+  background-color: #484848;
+  border-color: #525252;
+  color: #e2e2e2;
 }
 
-.e3d-tool-btn.is-active {
-  background: var(--accent-blue);
-  border-color: var(--border-focus);
+.tool-btn.active {
+  background-color: #242424;
   color: #ffffff;
+  border: 1px solid #525252;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
-/* Center Area (#1e1e1e) */
+/* Center & Right Columns */
 .e3d-col {
   display: flex;
   flex-direction: column;
@@ -239,17 +272,16 @@
 
 .e3d-col-left {
   flex: 1 1 auto;
-  background: var(--bg-canvas-outer);
+  background: #1e1e1e;
 }
 
-/* Right Panel Dock (width: 340px, min 240px, max 520px, #323232) */
-.e3d-col-right {
+#right-dock {
   width: 340px;
   min-width: 240px;
   max-width: 520px;
+  background-color: #323232;
+  border-left: 1px solid #1a1a1a;
   flex-shrink: 0;
-  background: var(--bg-surface);
-  border-left: 1px solid var(--border-subtle);
 }
 
 .e3d-row-main {
@@ -259,9 +291,9 @@
   min-width: 0;
 }
 
-/* Splitters (4px, #222222) */
+/* Splitters */
 .e3d-splitter {
-  background: var(--bg-app);
+  background: #222222;
   flex-shrink: 0;
   position: relative;
   z-index: 5;
@@ -269,7 +301,7 @@
 
 .e3d-splitter:hover,
 .e3d-splitter.is-dragging {
-  background: var(--accent-blue);
+  background: #3574b8;
 }
 
 .e3d-splitter-v {
@@ -282,32 +314,32 @@
   cursor: row-resize;
 }
 
-/* Area Containers */
+/* Area Boxes */
 .e3d-area {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--bg-canvas-outer);
+  background: #1e1e1e;
   flex: 1 1 auto;
 }
 
 .e3d-area-bottom {
   flex: 0 0 185px;
   min-height: 80px;
-  background: var(--bg-surface);
+  background: #323232;
 }
 
 .e3d-area-outliner {
   flex: 0 0 38%;
   min-height: 110px;
-  background: var(--bg-surface);
+  background: #323232;
 }
 
 .e3d-area-properties {
   flex: 1 1 auto;
   min-height: 140px;
-  background: var(--bg-surface);
+  background: #323232;
 }
 
 .e3d-area.is-maximized {
@@ -321,15 +353,14 @@
   height: auto !important;
 }
 
-/* Area Header (26px, #2a2a2a, border-bottom #1a1a1a) */
 .e3d-area-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 26px;
   padding: 0 8px;
-  background: var(--bg-surface-header);
-  border-bottom: 1px solid var(--border-subtle);
+  background: #2a2a2a;
+  border-bottom: 1px solid #1a1a1a;
   flex-shrink: 0;
   gap: 6px;
 }
@@ -349,21 +380,20 @@
 }
 
 .e3d-hdr-btn {
-  height: 22px;
+  height: 20px;
   padding: 0 6px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
   cursor: pointer;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e2e2;
 }
 
 .e3d-hdr-btn:hover {
-  background: var(--bg-surface-elevated);
-  border-color: var(--border-control);
+  background-color: #484848;
+  border-color: #525252;
 }
 
 .e3d-area-body {
@@ -375,7 +405,7 @@
 }
 
 .e3d-viewport-wrap {
-  background: var(--bg-canvas-outer);
+  background: #1e1e1e;
 }
 
 .e3d-canvas {
@@ -390,16 +420,16 @@
   top: 8px;
   left: 10px;
   pointer-events: none;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e2e2;
   text-shadow: 0 1px 2px #000000;
   font-variant-numeric: tabular-nums;
   z-index: 4;
 }
 
 .e3d-vp-stats {
-  color: var(--text-secondary);
+  color: #b8b8b8;
   margin-top: 2px;
 }
 
@@ -431,19 +461,18 @@
 
 .e3d-nav-btn {
   width: 46px;
-  height: 22px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-control);
+  height: 20px;
+  background: #323232;
+  border: 1px solid #525252;
   border-radius: 2px;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e2e2;
   cursor: pointer;
 }
 
 .e3d-nav-btn:hover {
-  background: var(--bg-surface-hover);
+  background-color: #484848;
 }
 
 .e3d-playback-controls {
@@ -452,19 +481,18 @@
   gap: 2px;
 }
 
-/* Bottom Status Bar (height: 24px, #323232, border-top: 1px solid #1a1a1a, 11px, #b8b8b8) */
-#status-bar,
-.e3d-statusbar {
+/* 4. Status Bar (#status-bar) - exact match with image-editor */
+#status-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 24px;
   padding: 0 10px;
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-subtle);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  background-color: #323232;
+  border-top: 1px solid #1a1a1a;
+  color: #b8b8b8;
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
@@ -479,8 +507,8 @@
 
 .e3d-status-pill {
   padding: 1px 6px;
-  background: var(--bg-surface-header);
-  border: 1px solid var(--border-panel);
+  background: #2a2a2a;
+  border: 1px solid #424242;
   border-radius: 2px;
 }
 

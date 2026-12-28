@@ -11,38 +11,45 @@
 </head>
 <body class="e3d-body">
   <div id="e3d-app" class="e3d-app">
-    <!-- Top Menu Bar (28px, #323232) -->
-    <header id="menu-bar" class="e3d-topbar" role="banner">
+    <!-- Top Menu Bar (#menu-bar) -->
+    <header id="menu-bar" role="banner">
       <div class="e3d-topbar-left">
         <div class="app-brand" title="Project-Mix 3D">
           <span class="brand-badge">
-            <img src="assets/pm-logo.png" alt="Pm" class="brand-logo-img"
+            <img src="assets/pm-logo.png?v=3" alt="Pm" class="brand-logo-img"
                  onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
             <span class="brand-logo-fallback" style="display:none;">Pm</span>
           </span>
         </div>
 
-        <nav class="e3d-menubar" id="e3d-menubar" aria-label="Main Menu">
-          <button type="button" class="e3d-menu-trigger" data-menu="file" data-i18n="menu.file">ファイル</button>
-          <button type="button" class="e3d-menu-trigger" data-menu="edit" data-i18n="menu.edit">編集</button>
-          <button type="button" class="e3d-menu-trigger" data-menu="render" data-i18n="menu.render">レンダー</button>
-          <button type="button" class="e3d-menu-trigger" data-menu="window" data-i18n="menu.window">ウィンドウ</button>
-          <button type="button" class="e3d-menu-trigger" data-menu="help" data-i18n="menu.help">ヘルプ</button>
+        <nav class="menu-items" id="e3d-menubar" aria-label="Main Menu">
+          <button type="button" class="menu-root-btn e3d-menu-trigger" data-menu="file" data-i18n="menu.file">ファイル</button>
+          <button type="button" class="menu-root-btn e3d-menu-trigger" data-menu="edit" data-i18n="menu.edit">編集</button>
+          <button type="button" class="menu-root-btn e3d-menu-trigger" data-menu="render" data-i18n="menu.render">レンダー</button>
+          <button type="button" class="menu-root-btn e3d-menu-trigger" data-menu="window" data-i18n="menu.window">ウィンドウ</button>
+          <button type="button" class="menu-root-btn e3d-menu-trigger" data-menu="help" data-i18n="menu.help">ヘルプ</button>
         </nav>
+
+        <div class="e3d-workspace-tabs" id="e3d-workspace-tabs" role="tablist">
+          <button type="button" class="e3d-ws-tab is-active" data-ws="layout" data-i18n="ws.layout">Layout</button>
+          <button type="button" class="e3d-ws-tab" data-ws="modeling" data-i18n="ws.modeling">Modeling</button>
+          <button type="button" class="e3d-ws-tab" data-ws="sculpting" data-i18n="ws.sculpting">Sculpting</button>
+          <button type="button" class="e3d-ws-tab" data-ws="uv" data-i18n="ws.uv">UV Editing</button>
+          <button type="button" class="e3d-ws-tab" data-ws="texpaint" data-i18n="ws.texpaint">Texture Paint</button>
+          <button type="button" class="e3d-ws-tab" data-ws="shading" data-i18n="ws.shading">Shading</button>
+          <button type="button" class="e3d-ws-tab" data-ws="animation" data-i18n="ws.animation">Animation</button>
+          <button type="button" class="e3d-ws-tab" data-ws="rendering" data-i18n="ws.rendering">Rendering</button>
+          <button type="button" class="e3d-ws-tab" data-ws="compositing" data-i18n="ws.compositing">Compositing</button>
+          <button type="button" class="e3d-ws-tab" data-ws="geonodes" data-i18n="ws.geonodes">Geometry Nodes</button>
+        </div>
       </div>
 
       <div class="e3d-topbar-right">
-        <div class="e3d-workspace-tabs" id="e3d-workspace-tabs" role="tablist">
-          <button type="button" class="e3d-ws-tab is-active" data-ws="layout" data-i18n="ws.layout">レイアウト</button>
-          <button type="button" class="e3d-ws-tab" data-ws="modeling" data-i18n="ws.modeling">モデリング</button>
-          <button type="button" class="e3d-ws-tab" data-ws="sculpting" data-i18n="ws.sculpting">スカルプト</button>
-          <button type="button" class="e3d-ws-tab" data-ws="uv" data-i18n="ws.uv">UV編集</button>
-          <button type="button" class="e3d-ws-tab" data-ws="texpaint" data-i18n="ws.texpaint">テクスチャペイント</button>
-          <button type="button" class="e3d-ws-tab" data-ws="shading" data-i18n="ws.shading">シェーディング</button>
-          <button type="button" class="e3d-ws-tab" data-ws="animation" data-i18n="ws.animation">アニメーション</button>
-          <button type="button" class="e3d-ws-tab" data-ws="rendering" data-i18n="ws.rendering">レンダリング</button>
-          <button type="button" class="e3d-ws-tab" data-ws="compositing" data-i18n="ws.compositing">コンポジット</button>
-          <button type="button" class="e3d-ws-tab" data-ws="geonodes" data-i18n="ws.geonodes">ジオメトリノード</button>
+        <div class="e3d-scene-selector" data-i18n-title="topbar.scene_tip" title="アクティブシーン">
+          <span class="e3d-label-muted" data-i18n="topbar.scene">Scene</span>
+          <select id="e3d-scene-select" class="e3d-select e3d-select-compact">
+            <option value="Scene">Scene</option>
+          </select>
         </div>
 
         <button type="button" id="e3d-btn-lang" class="chip-btn"
@@ -61,17 +68,17 @@
       </div>
     </header>
 
-    <!-- 2nd Row Tool Options Bar (34px, #323232) -->
-    <div id="e3d-toolsettings" class="e3d-toolsettings">
+    <!-- 2nd Row Option Bar (#option-bar) -->
+    <div id="option-bar">
       <div class="e3d-ts-group">
         <select id="e3d-mode-select" class="e3d-select" data-i18n-title="mode.tip" title="作業モード切替 (Tab)">
-          <option value="object" data-i18n="mode.object">オブジェクトモード</option>
-          <option value="edit" data-i18n="mode.edit">編集モード</option>
-          <option value="sculpt" data-i18n="mode.sculpt">スカルプトモード</option>
-          <option value="vertex_paint" data-i18n="mode.vertex_paint">頂点ペイント</option>
-          <option value="weight_paint" data-i18n="mode.weight_paint">ウェイトペイント</option>
-          <option value="texture_paint" data-i18n="mode.texture_paint">テクスチャペイント</option>
-          <option value="pose" data-i18n="mode.pose">ポーズモード</option>
+          <option value="object" data-i18n="mode.object">Object Mode</option>
+          <option value="edit" data-i18n="mode.edit">Edit Mode</option>
+          <option value="sculpt" data-i18n="mode.sculpt">Sculpt Mode</option>
+          <option value="vertex_paint" data-i18n="mode.vertex_paint">Vertex Paint</option>
+          <option value="weight_paint" data-i18n="mode.weight_paint">Weight Paint</option>
+          <option value="texture_paint" data-i18n="mode.texture_paint">Texture Paint</option>
+          <option value="pose" data-i18n="mode.pose">Pose Mode</option>
         </select>
 
         <div id="e3d-edit-submodes" class="e3d-segmented is-hidden">
@@ -83,19 +90,19 @@
 
       <div class="e3d-ts-group e3d-ts-center">
         <select id="e3d-orientation-select" class="e3d-select" data-i18n-title="transform.orientation" title="座標変換オリエンテーション">
-          <option value="global" data-i18n="orient.global">グローバル</option>
-          <option value="local" data-i18n="orient.local">ローカル</option>
-          <option value="normal" data-i18n="orient.normal">ノーマル</option>
-          <option value="view" data-i18n="orient.view">ビュー</option>
-          <option value="cursor" data-i18n="orient.cursor">カーソル</option>
+          <option value="global" data-i18n="orient.global">Global</option>
+          <option value="local" data-i18n="orient.local">Local</option>
+          <option value="normal" data-i18n="orient.normal">Normal</option>
+          <option value="view" data-i18n="orient.view">View</option>
+          <option value="cursor" data-i18n="orient.cursor">Cursor</option>
         </select>
 
         <select id="e3d-pivot-select" class="e3d-select" data-i18n-title="transform.pivot" title="ピボットポイント [.]">
-          <option value="median" data-i18n="pivot.median">中点</option>
-          <option value="bbox" data-i18n="pivot.bbox">バウンディングボックス中心</option>
-          <option value="cursor" data-i18n="pivot.cursor">3Dカーソル</option>
-          <option value="individual" data-i18n="pivot.individual">各自の原点</option>
-          <option value="active" data-i18n="pivot.active">アクティブ要素</option>
+          <option value="median" data-i18n="pivot.median">Median Point</option>
+          <option value="bbox" data-i18n="pivot.bbox">Bounding Box</option>
+          <option value="cursor" data-i18n="pivot.cursor">3D Cursor</option>
+          <option value="individual" data-i18n="pivot.individual">Individual Origins</option>
+          <option value="active" data-i18n="pivot.active">Active Element</option>
         </select>
 
         <div class="e3d-btn-group">
@@ -106,10 +113,10 @@
             </svg>
           </button>
           <select id="e3d-snap-target" class="e3d-select" data-i18n-title="snap.target_tip" title="スナップターゲット">
-            <option value="increment" data-i18n="snap.increment">増分 (グリッド)</option>
-            <option value="vertex" data-i18n="snap.vertex">頂点</option>
-            <option value="edge" data-i18n="snap.edge">辺</option>
-            <option value="face" data-i18n="snap.face">面</option>
+            <option value="increment" data-i18n="snap.increment">Increment</option>
+            <option value="vertex" data-i18n="snap.vertex">Vertex</option>
+            <option value="edge" data-i18n="snap.edge">Edge</option>
+            <option value="face" data-i18n="snap.face">Face</option>
           </select>
         </div>
 
@@ -122,35 +129,30 @@
             </svg>
           </button>
           <select id="e3d-prop-falloff" class="e3d-select" data-i18n-title="prop.falloff_tip" title="フォールオフ曲線">
-            <option value="smooth" data-i18n="falloff.smooth">スムーズ</option>
-            <option value="sphere" data-i18n="falloff.sphere">球</option>
-            <option value="root" data-i18n="falloff.root">ルート</option>
-            <option value="sharp" data-i18n="falloff.sharp">シャープ</option>
-            <option value="linear" data-i18n="falloff.linear">リニア</option>
-            <option value="constant" data-i18n="falloff.constant">一定</option>
+            <option value="smooth" data-i18n="falloff.smooth">Smooth</option>
+            <option value="sphere" data-i18n="falloff.sphere">Sphere</option>
+            <option value="root" data-i18n="falloff.root">Root</option>
+            <option value="sharp" data-i18n="falloff.sharp">Sharp</option>
+            <option value="linear" data-i18n="falloff.linear">Linear</option>
+            <option value="constant" data-i18n="falloff.constant">Constant</option>
           </select>
         </div>
       </div>
 
       <div class="e3d-ts-group e3d-ts-right" id="e3d-active-tool-options">
-        <span class="e3d-label-muted" id="e3d-active-tool-label" data-i18n="tool.select_box">ボックス選択</span>
-        <div class="e3d-scene-selector" data-i18n-title="topbar.scene_tip" title="アクティブシーン">
-          <span class="e3d-label-muted" data-i18n="topbar.scene">シーン</span>
-          <select id="e3d-scene-select" class="e3d-select">
-            <option value="Scene">Scene</option>
-          </select>
-        </div>
+        <span class="e3d-label-muted" id="e3d-active-tool-label" data-i18n="tool.select_box">Select Box</span>
       </div>
     </div>
 
     <!-- Main Workspace -->
     <main id="e3d-workspace" class="e3d-workspace">
-      <!-- Left Tool Strip (46px, #323232) -->
-      <aside id="e3d-toolbar" class="e3d-toolbar" aria-label="Toolbar">
+      <!-- Left Tool Bar (#tool-bar) -->
+      <aside id="tool-bar" aria-label="Toolbar">
+        <button type="button" id="e3d-toolbar-cols-toggle" class="toolbar-cols-toggle" title="1列 / 2列 切替">||</button>
         <div id="e3d-toolbar-list" class="e3d-toolbar-list"></div>
       </aside>
 
-      <!-- Center Area (#1e1e1e) -->
+      <!-- Center Column -->
       <div id="e3d-col-left" class="e3d-col e3d-col-left">
         <div id="e3d-row-main" class="e3d-row e3d-row-main">
           <!-- Secondary Area -->
@@ -158,10 +160,10 @@
             <header class="e3d-area-header">
               <div class="e3d-area-header-left">
                 <select class="e3d-select e3d-editor-switcher" data-area="secondary">
-                  <option value="uv" data-i18n="editor.uv">UVエディタ</option>
-                  <option value="image" data-i18n="editor.image">画像エディタ</option>
-                  <option value="shader" data-i18n="editor.shader">シェーダーエディタ</option>
-                  <option value="viewport" data-i18n="editor.viewport">3Dビューポート</option>
+                  <option value="uv" data-i18n="editor.uv">UV Editor</option>
+                  <option value="image" data-i18n="editor.image">Image Editor</option>
+                  <option value="shader" data-i18n="editor.shader">Shader Editor</option>
+                  <option value="viewport" data-i18n="editor.viewport">3D Viewport</option>
                 </select>
                 <div class="e3d-area-menus" id="secondary-header-menus"></div>
               </div>
@@ -180,18 +182,18 @@
             <header class="e3d-area-header">
               <div class="e3d-area-header-left">
                 <select class="e3d-select e3d-editor-switcher" data-area="main">
-                  <option value="viewport" data-i18n="editor.viewport">3Dビューポート</option>
-                  <option value="uv" data-i18n="editor.uv">UVエディタ</option>
-                  <option value="image" data-i18n="editor.image">画像エディタ</option>
-                  <option value="shader" data-i18n="editor.shader">シェーダーエディタ</option>
-                  <option value="compositor" data-i18n="editor.compositor">コンポジター</option>
-                  <option value="geonodes" data-i18n="editor.geonodes">ジオメトリノード</option>
+                  <option value="viewport" data-i18n="editor.viewport">3D Viewport</option>
+                  <option value="uv" data-i18n="editor.uv">UV Editor</option>
+                  <option value="image" data-i18n="editor.image">Image Editor</option>
+                  <option value="shader" data-i18n="editor.shader">Shader Editor</option>
+                  <option value="compositor" data-i18n="editor.compositor">Compositor</option>
+                  <option value="geonodes" data-i18n="editor.geonodes">Geometry Nodes</option>
                 </select>
                 <div class="e3d-area-menus" id="main-header-menus">
-                  <button type="button" class="e3d-hdr-btn" data-vp-menu="view" data-i18n="vp.view">ビュー</button>
-                  <button type="button" class="e3d-hdr-btn" data-vp-menu="select" data-i18n="vp.select">選択</button>
-                  <button type="button" class="e3d-hdr-btn" data-vp-menu="add" data-i18n="vp.add">追加</button>
-                  <button type="button" class="e3d-hdr-btn" data-vp-menu="object" data-i18n="vp.object">オブジェクト</button>
+                  <button type="button" class="e3d-hdr-btn" data-vp-menu="view" data-i18n="vp.view">View</button>
+                  <button type="button" class="e3d-hdr-btn" data-vp-menu="select" data-i18n="vp.select">Select</button>
+                  <button type="button" class="e3d-hdr-btn" data-vp-menu="add" data-i18n="vp.add">Add</button>
+                  <button type="button" class="e3d-hdr-btn" data-vp-menu="object" data-i18n="vp.object">Object</button>
                 </div>
               </div>
 
@@ -200,7 +202,7 @@
                   <button type="button" id="e3d-btn-overlays" class="e3d-seg-btn is-active"
                           data-i18n-title="vp.overlays_tip" title="オーバーレイ表示 [Shift+Alt+Z]">OVL</button>
                   <button type="button" id="e3d-btn-xray" class="e3d-seg-btn"
-                          data-i18n-title="vp.xray_tip" title="透過 X-Ray [Alt+Z]">XRAY</button>
+                          data-i18n-title="vp.xray_tip" title="X-Ray 透過表示 [Alt+Z]">XRAY</button>
                 </div>
                 <div class="e3d-segmented" id="e3d-shading-modes">
                   <button type="button" class="e3d-seg-btn" data-shading="wireframe" data-i18n-title="shade.wireframe" title="ワイヤーフレーム">W</button>
@@ -233,16 +235,16 @@
               <!-- Right Floating Sidebar [N] -->
               <aside id="e3d-sidebar" class="e3d-sidebar is-collapsed" aria-label="Sidebar">
                 <div class="e3d-sidebar-tabs">
-                  <button type="button" class="e3d-sb-tab is-active" data-sb-tab="item" data-i18n="sb.item">アイテム</button>
-                  <button type="button" class="e3d-sb-tab" data-sb-tab="tool" data-i18n="sb.tool">ツール</button>
-                  <button type="button" class="e3d-sb-tab" data-sb-tab="view" data-i18n="sb.view">ビュー</button>
+                  <button type="button" class="e3d-sb-tab is-active" data-sb-tab="item" data-i18n="sb.item">Item</button>
+                  <button type="button" class="e3d-sb-tab" data-sb-tab="tool" data-i18n="sb.tool">Tool</button>
+                  <button type="button" class="e3d-sb-tab" data-sb-tab="view" data-i18n="sb.view">View</button>
                 </div>
                 <div id="e3d-sidebar-content" class="e3d-sidebar-content"></div>
               </aside>
 
               <!-- Adjust Last Operation [F9] -->
               <div id="e3d-last-op" class="e3d-last-op is-hidden">
-                <div class="e3d-last-op-header" id="e3d-last-op-title" data-i18n="last_op.title">最後の操作を調整</div>
+                <div class="e3d-last-op-header" id="e3d-last-op-title" data-i18n="last_op.title">Adjust Last Operation</div>
                 <div class="e3d-last-op-body" id="e3d-last-op-body"></div>
               </div>
             </div>
@@ -251,41 +253,41 @@
 
         <div id="splitter-bottom" class="e3d-splitter e3d-splitter-h" data-split="bottom"></div>
 
-        <!-- Bottom Area (Timeline / Dope Sheet / Graph / Shader) -->
+        <!-- Bottom Area -->
         <section id="area-bottom" class="e3d-area e3d-area-bottom" data-area-id="bottom" data-editor="timeline">
           <header class="e3d-area-header">
             <div class="e3d-area-header-left">
               <select class="e3d-select e3d-editor-switcher" data-area="bottom">
-                <option value="timeline" data-i18n="editor.timeline">タイムライン</option>
-                <option value="dopesheet" data-i18n="editor.dopesheet">ドープシート</option>
-                <option value="graph" data-i18n="editor.graph">グラフエディタ</option>
-                <option value="shader" data-i18n="editor.shader">シェーダーエディタ</option>
-                <option value="geonodes" data-i18n="editor.geonodes">ジオメトリノード</option>
-                <option value="compositor" data-i18n="editor.compositor">コンポジター</option>
+                <option value="timeline" data-i18n="editor.timeline">Timeline</option>
+                <option value="dopesheet" data-i18n="editor.dopesheet">Dope Sheet</option>
+                <option value="graph" data-i18n="editor.graph">Graph Editor</option>
+                <option value="shader" data-i18n="editor.shader">Shader Editor</option>
+                <option value="geonodes" data-i18n="editor.geonodes">Geometry Nodes</option>
+                <option value="compositor" data-i18n="editor.compositor">Compositor</option>
               </select>
               <div id="e3d-playback-controls" class="e3d-playback-controls">
-                <button type="button" class="e3d-btn e3d-btn-icon e3d-btn-flat" data-play="start" data-i18n-title="tl.jump_start" title="最初へ">|&lt;</button>
-                <button type="button" class="e3d-btn e3d-btn-icon e3d-btn-flat" data-play="prev_key" data-i18n-title="tl.prev_key" title="前のキー">&lt;&lt;</button>
-                <button type="button" class="e3d-btn e3d-btn-icon e3d-btn-flat" id="e3d-btn-play" data-play="toggle" data-i18n-title="tl.play" title="再生 / 停止 [Space]">&gt;</button>
-                <button type="button" class="e3d-btn e3d-btn-icon e3d-btn-flat" data-play="next_key" data-i18n-title="tl.next_key" title="次のキー">&gt;&gt;</button>
-                <button type="button" class="e3d-btn e3d-btn-icon e3d-btn-flat" data-play="end" data-i18n-title="tl.jump_end" title="最後へ">&gt;|</button>
-                <button type="button" class="e3d-btn e3d-btn-toggle e3d-btn-flat" id="e3d-btn-autokey" data-i18n-title="tl.autokey" title="自動キー記録">REC</button>
+                <button type="button" class="e3d-btn e3d-btn-icon" data-play="start" data-i18n-title="tl.jump_start" title="最初へ">|&lt;</button>
+                <button type="button" class="e3d-btn e3d-btn-icon" data-play="prev_key" data-i18n-title="tl.prev_key" title="前のキー">&lt;&lt;</button>
+                <button type="button" class="e3d-btn e3d-btn-icon" id="e3d-btn-play" data-play="toggle" data-i18n-title="tl.play" title="再生 / 停止 [Space]">&gt;</button>
+                <button type="button" class="e3d-btn e3d-btn-icon" data-play="next_key" data-i18n-title="tl.next_key" title="次のキー">&gt;&gt;</button>
+                <button type="button" class="e3d-btn e3d-btn-icon" data-play="end" data-i18n-title="tl.jump_end" title="最後へ">&gt;|</button>
+                <button type="button" class="e3d-btn e3d-btn-toggle" id="e3d-btn-autokey" data-i18n-title="tl.autokey" title="自動キー記録">REC</button>
               </div>
             </div>
             <div class="e3d-area-header-right">
               <label class="e3d-inline-field">
-                <span data-i18n="tl.frame">現在</span>
+                <span data-i18n="tl.frame">Frame</span>
                 <input type="number" id="e3d-tl-current" class="e3d-input e3d-scrub" value="1" step="1" data-scrub-step="1">
               </label>
               <label class="e3d-inline-field">
-                <span data-i18n="tl.start">開始</span>
+                <span data-i18n="tl.start">Start</span>
                 <input type="number" id="e3d-tl-start" class="e3d-input e3d-scrub" value="1" step="1" data-scrub-step="1">
               </label>
               <label class="e3d-inline-field">
-                <span data-i18n="tl.end">終了</span>
+                <span data-i18n="tl.end">End</span>
                 <input type="number" id="e3d-tl-end" class="e3d-input e3d-scrub" value="250" step="1" data-scrub-step="1">
               </label>
-              <button type="button" class="e3d-btn e3d-btn-icon e3d-btn-flat" data-action="area-maximize" data-area="bottom"
+              <button type="button" class="e3d-btn e3d-btn-icon" data-action="area-maximize" data-area="bottom"
                       data-i18n-title="area.maximize" title="エリア最大化 [Ctrl+Space]">[ ]</button>
             </div>
           </header>
@@ -297,14 +299,14 @@
 
       <div id="splitter-right" class="e3d-splitter e3d-splitter-v" data-split="right"></div>
 
-      <!-- Right Panel Dock (340px, #323232) -->
-      <div id="e3d-col-right" class="e3d-col e3d-col-right">
+      <!-- Right Panel Dock (#right-dock) -->
+      <div id="right-dock" class="e3d-col">
         <section id="area-outliner" class="e3d-area e3d-area-outliner" data-area-id="outliner" data-editor="outliner">
           <header class="e3d-area-header">
             <div class="e3d-area-header-left">
               <select class="e3d-select e3d-editor-switcher" data-area="outliner">
-                <option value="outliner" data-i18n="editor.outliner">アウトライナー</option>
-                <option value="properties" data-i18n="editor.properties">プロパティ</option>
+                <option value="outliner" data-i18n="editor.outliner">Outliner</option>
+                <option value="properties" data-i18n="editor.properties">Properties</option>
               </select>
               <input type="text" id="e3d-outliner-search" class="e3d-input e3d-search-input"
                      placeholder="検索..." data-i18n-placeholder="outliner.search">
@@ -323,8 +325,8 @@
           <header class="e3d-area-header">
             <div class="e3d-area-header-left">
               <select class="e3d-select e3d-editor-switcher" data-area="properties">
-                <option value="properties" data-i18n="editor.properties">プロパティ</option>
-                <option value="outliner" data-i18n="editor.outliner">アウトライナー</option>
+                <option value="properties" data-i18n="editor.properties">Properties</option>
+                <option value="outliner" data-i18n="editor.outliner">Outliner</option>
               </select>
               <span id="e3d-props-context" class="e3d-label-muted">Scene &gt; Cube</span>
             </div>
@@ -337,8 +339,8 @@
       </div>
     </main>
 
-    <!-- Bottom Status Bar (24px, #323232, #b8b8b8) -->
-    <footer id="status-bar" class="e3d-statusbar" role="contentinfo">
+    <!-- Bottom Status Bar (#status-bar) -->
+    <footer id="status-bar" role="contentinfo">
       <div class="e3d-status-left" id="e3d-status-hints">
         <span>[LMB] Select</span>
         <span>[MMB] Orbit</span>
@@ -347,7 +349,7 @@
         <span>[F3] Search</span>
       </div>
       <div class="e3d-status-right">
-        <span id="e3d-status-autosave" class="e3d-status-pill" data-i18n="status.autosave_ready">自動保存: 待機中</span>
+        <span id="e3d-status-autosave" class="e3d-status-pill" data-i18n="status.autosave_ready">AutoSave: Ready</span>
         <span id="e3d-status-stats" class="e3d-status-stats">Verts: 8 | Faces: 6 | Objects: 1</span>
         <span class="e3d-status-version">Project-Mix 3D</span>
       </div>

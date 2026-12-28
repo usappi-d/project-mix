@@ -162,6 +162,11 @@
   color: var(--text-primary);
 }
 
+.e3d-outliner-row .e3d-hdr-btn {
+  height: 18px;
+  padding: 0 4px;
+}
+
 .e3d-outliner-row:hover {
   background: var(--bg-surface-hover);
 }

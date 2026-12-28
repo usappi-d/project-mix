@@ -4,30 +4,31 @@
 
   const { Events, State, Utils, I18n } = E3D;
 
+  // All toolbar SVGs strictly use 18x18 viewBox matching image-editor
   const TOOLS_BY_MODE = {
     object: [
-      { id: 'select_box', i18n: 'tool.select_box', svg: '<rect x="3" y="3" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2"/>' },
-      { id: 'cursor',     i18n: 'tool.cursor',     svg: '<circle cx="8" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.2"/>' },
-      { id: 'move',       i18n: 'tool.move',       svg: '<path d="M8 2v12M2 8h12M8 2l-2 2M8 2l2 2M14 8l-2-2M14 8l-2 2" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
-      { id: 'rotate',     i18n: 'tool.rotate',     svg: '<path d="M12.5 6A5 5 0 1 0 13 9.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 6h2.5V3.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
-      { id: 'scale',      i18n: 'tool.scale',      svg: '<rect x="3" y="7" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 7l4-4M10 3h3v3" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
-      { id: 'transform',  i18n: 'tool.transform',  svg: '<circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.2"/>' }
+      { id: 'select_box', i18n: 'tool.select_box', svg: '<rect x="3" y="3" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/>' },
+      { id: 'cursor',     i18n: 'tool.cursor',     svg: '<circle cx="9" cy="9" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="1.2"/>' },
+      { id: 'move',       i18n: 'tool.move',       svg: '<path d="M9 2v14M2 9h14M9 2L6.8 4.2M9 2l2.2 2.2M9 16l-2.2-2.2M9 16l2.2-2.2M2 9l2.2-2.2M2 9l2.2 2.2M16 9l-2.2-2.2M16 9l-2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.3"/>' },
+      { id: 'rotate',     i18n: 'tool.rotate',     svg: '<path d="M14 6.5A5.5 5.5 0 1 0 14.5 10.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 6.5H14.5V3.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
+      { id: 'scale',      i18n: 'tool.scale',      svg: '<rect x="3" y="8" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 8l5-5M11.5 3H15v3.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
+      { id: 'transform',  i18n: 'tool.transform',  svg: '<circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 1.5v15M1.5 9h15" stroke="currentColor" stroke-width="1.2"/>' }
     ],
     edit: [
-      { id: 'select_box', i18n: 'tool.select_box', svg: '<rect x="3" y="3" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2"/>' },
-      { id: 'move',       i18n: 'tool.move',       svg: '<path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.4"/>' },
-      { id: 'extrude',    i18n: 'tool.extrude',    svg: '<rect x="3" y="8" width="10" height="5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 8V3h6v5" fill="none" stroke="currentColor" stroke-width="1.3"/>' },
-      { id: 'inset',      i18n: 'tool.inset',      svg: '<rect x="2" y="2" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="5" y="5" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.3"/>' },
-      { id: 'bevel',      i18n: 'tool.bevel',      svg: '<polygon points="3,6 6,3 13,3 13,13 3,13" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
-      { id: 'loopcut',    i18n: 'tool.loopcut',    svg: '<rect x="3" y="3" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 3v10" stroke="#e89030" stroke-width="1.6"/>' }
+      { id: 'select_box', i18n: 'tool.select_box', svg: '<rect x="3" y="3" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/>' },
+      { id: 'move',       i18n: 'tool.move',       svg: '<path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="1.4"/>' },
+      { id: 'extrude',    i18n: 'tool.extrude',    svg: '<rect x="3" y="9" width="12" height="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 9V3h7v6" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
+      { id: 'inset',      i18n: 'tool.inset',      svg: '<rect x="2.5" y="2.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="5.8" y="5.8" width="6.4" height="6.4" fill="none" stroke="currentColor" stroke-width="1.3"/>' },
+      { id: 'bevel',      i18n: 'tool.bevel',      svg: '<polygon points="3,7 7,3 15,3 15,15 3,15" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
+      { id: 'loopcut',    i18n: 'tool.loopcut',    svg: '<rect x="3" y="3" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 3v12" stroke="#e89030" stroke-width="1.6"/>' }
     ],
     sculpt: [
-      { id: 'sculpt_draw',    ja: 'ドロー',     en: 'Draw',    svg: '<circle cx="8" cy="8" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
-      { id: 'sculpt_clay',    ja: 'クレイ',     en: 'Clay',    svg: '<rect x="3" y="5" width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
-      { id: 'sculpt_inflate', ja: '膨張',       en: 'Inflate', svg: '<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 1"/>' },
-      { id: 'sculpt_smooth',  ja: 'スムーズ',   en: 'Smooth',  svg: '<path d="M2 10c3-4 9-4 12 0" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
-      { id: 'sculpt_flatten', ja: 'フラット化', en: 'Flatten', svg: '<path d="M2 9h12" stroke="currentColor" stroke-width="1.8"/>' },
-      { id: 'sculpt_grab',    ja: 'グラブ',     en: 'Grab',    svg: '<path d="M4 11l8-6M9 5h3v3" fill="none" stroke="currentColor" stroke-width="1.5"/>' }
+      { id: 'sculpt_draw',    ja: 'ドロー',     en: 'Draw',    svg: '<circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
+      { id: 'sculpt_clay',    ja: 'クレイ',     en: 'Clay',    svg: '<rect x="3" y="6" width="12" height="6" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
+      { id: 'sculpt_inflate', ja: '膨張',       en: 'Inflate', svg: '<circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 1.5"/>' },
+      { id: 'sculpt_smooth',  ja: 'スムーズ',   en: 'Smooth',  svg: '<path d="M2.5 11.5c3.5-5 9.5-5 13 0" fill="none" stroke="currentColor" stroke-width="1.5"/>' },
+      { id: 'sculpt_flatten', ja: 'フラット化', en: 'Flatten', svg: '<path d="M2.5 10h13" stroke="currentColor" stroke-width="1.8"/>' },
+      { id: 'sculpt_grab',    ja: 'グラブ',     en: 'Grab',    svg: '<path d="M4.5 12.5l9-7M10 5.5h3.5V9" fill="none" stroke="currentColor" stroke-width="1.5"/>' }
     ]
   };
 
@@ -35,6 +36,10 @@
 
   function ja() {
     return I18n.getLang() === 'ja';
+  }
+
+  function svg18(pathData) {
+    return `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${pathData}</svg>`;
   }
 
   function renderToolbar() {
@@ -48,9 +53,9 @@
       const title = t.i18n ? I18n.t(t.i18n) : (ja() ? t.ja : t.en);
       if (s.activeTool === t.id) activeTitle = title;
       return `
-        <button type="button" class="e3d-tool-btn ${s.activeTool === t.id ? 'is-active' : ''}"
+        <button type="button" class="tool-btn ${s.activeTool === t.id ? 'active' : ''}"
                 data-tool-id="${t.id}" title="${title}">
-          ${Utils.svgIcon(t.svg)}
+          ${svg18(t.svg)}
         </button>`;
     }).join('');
 
@@ -271,21 +276,23 @@
     window.addEventListener('mousemove', (e) => {
       if (!activeSplit) return;
       if (activeSplit.type === 'right') {
-        const colR = document.getElementById('e3d-col-right');
+        const colR = document.getElementById('right-dock');
         if (colR) colR.style.width = `${Utils.clamp(window.innerWidth - e.clientX, 240, 520)}px`;
       } else if (activeSplit.type === 'bottom') {
         const bot = document.getElementById('area-bottom');
         if (bot) bot.style.flexBasis = `${Utils.clamp(window.innerHeight - e.clientY - 24, 80, 480)}px`;
       } else if (activeSplit.type === 'props') {
         const outliner = document.getElementById('area-outliner');
-        const colR = document.getElementById('e3d-col-right');
+        const colR = document.getElementById('right-dock');
         if (outliner && colR) {
           const rect = colR.getBoundingClientRect();
           outliner.style.flexBasis = `${Utils.clamp(e.clientY - rect.top, 90, rect.height - 140)}px`;
         }
       } else if (activeSplit.type === 'secondary') {
         const sec = document.getElementById('area-secondary');
-        if (sec) sec.style.flex = `0 0 ${Utils.clamp(e.clientX - 46, 200, 700)}px`;
+        const tb = document.getElementById('tool-bar');
+        const tbW = tb && !tb.classList.contains('is-hidden') ? tb.offsetWidth : 0;
+        if (sec) sec.style.flex = `0 0 ${Utils.clamp(e.clientX - tbW, 200, 700)}px`;
       }
       window.dispatchEvent(new Event('resize'));
     });
@@ -302,7 +309,7 @@
     renderSidebar,
 
     toggleToolbar() {
-      document.getElementById('e3d-toolbar')?.classList.toggle('is-hidden');
+      document.getElementById('tool-bar')?.classList.toggle('is-hidden');
       window.dispatchEvent(new Event('resize'));
     },
     toggleSidebar() {
@@ -317,6 +324,15 @@
 
     init() {
       initSplitters();
+
+      document.getElementById('e3d-toolbar-cols-toggle')?.addEventListener('click', () => {
+        const tb = document.getElementById('tool-bar');
+        const btn = document.getElementById('e3d-toolbar-cols-toggle');
+        if (!tb) return;
+        const two = tb.classList.toggle('two-cols');
+        if (btn) btn.textContent = two ? '|' : '||';
+        window.dispatchEvent(new Event('resize'));
+      });
 
       document.querySelectorAll('.e3d-ws-tab').forEach((btn) => {
         btn.addEventListener('click', () => applyWorkspacePreset(btn.getAttribute('data-ws')));

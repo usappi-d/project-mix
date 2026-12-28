@@ -75,6 +75,7 @@ html, body {
   line-height: 1.3;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  accent-color: var(--accent-blue);
 }
 
 .e3d-body input,
@@ -259,7 +260,7 @@ html, body {
   background: var(--bg-surface-hover);
 }
 
-/* Inputs & Selects (height 22px, 11px, weight 600, tabular-nums) */
+/* Inputs & Selects (height: 22px, 11px, weight 600, tabular-nums) */
 .e3d-select,
 .e3d-input {
   height: 22px;
