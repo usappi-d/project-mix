@@ -4,11 +4,9 @@
 
   const { Events, State, Utils, I18n } = E3D;
 
-  // All toolbar SVGs strictly use 18x18 viewBox matching image-editor
   const TOOLS_BY_MODE = {
     object: [
       { id: 'select_box', i18n: 'tool.select_box', svg: '<rect x="3" y="3" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.5 2"/>' },
-      { id: 'cursor',     i18n: 'tool.cursor',     svg: '<circle cx="9" cy="9" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 2v14M2 9h14" stroke="currentColor" stroke-width="1.2"/>' },
       { id: 'move',       i18n: 'tool.move',       svg: '<path d="M9 2v14M2 9h14M9 2L6.8 4.2M9 2l2.2 2.2M9 16l-2.2-2.2M9 16l2.2-2.2M2 9l2.2-2.2M2 9l2.2 2.2M16 9l-2.2-2.2M16 9l-2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.3"/>' },
       { id: 'rotate',     i18n: 'tool.rotate',     svg: '<path d="M14 6.5A5.5 5.5 0 1 0 14.5 10.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 6.5H14.5V3.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
       { id: 'scale',      i18n: 'tool.scale',      svg: '<rect x="3" y="8" width="7" height="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 8l5-5M11.5 3H15v3.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
@@ -46,6 +44,7 @@
     const list = document.getElementById('e3d-toolbar-list');
     if (!list) return;
     const s = State.get();
+    if (s.activeTool === 'cursor') s.activeTool = 'select_box';
     const tools = TOOLS_BY_MODE[s.mode] || TOOLS_BY_MODE.object;
 
     let activeTitle = '';
@@ -324,15 +323,6 @@
 
     init() {
       initSplitters();
-
-      document.getElementById('e3d-toolbar-cols-toggle')?.addEventListener('click', () => {
-        const tb = document.getElementById('tool-bar');
-        const btn = document.getElementById('e3d-toolbar-cols-toggle');
-        if (!tb) return;
-        const two = tb.classList.toggle('two-cols');
-        if (btn) btn.textContent = two ? '|' : '||';
-        window.dispatchEvent(new Event('resize'));
-      });
 
       document.querySelectorAll('.e3d-ws-tab').forEach((btn) => {
         btn.addEventListener('click', () => applyWorkspacePreset(btn.getAttribute('data-ws')));

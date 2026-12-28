@@ -338,11 +338,15 @@
       `);
     }
     if (tabId === 'world') {
-      return renderPanel(ja() ? 'ワールドサーフェス' : 'World Surface', `
+      return renderPanel(ja() ? 'ワールド環境・背景 (World)' : 'World Surface', `
         <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '背景色' : 'Color'}</span>
           <input type="color" class="e3d-input" data-bind="world.bgColor" value="${s.world.bgColor}" style="padding:1px;width:100%;">
         </div>
-        <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '強さ' : 'Strength'}</span>${scrubInput('world.bgStrength', s.world.bgStrength, 0.05, 0, 20)}</div>
+        <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '明るさ (強さ)' : 'Strength'}</span>${scrubInput('world.bgStrength', s.world.bgStrength, 0.05, 0, 20)}</div>
+        <div class="e3d-label-muted" style="white-space:normal;line-height:1.4;">
+          ${ja() ? '※ 背景色と環境光全体の明るさを設定します（強さ 0 だと真っ黒になります）。' : '* Sets background color and ambient light strength.'}
+        </div>
+        <button type="button" class="e3d-btn e3d-btn-compact" data-op="reset_world">${ja() ? '標準背景にリセット' : 'Reset World'}</button>
       `);
     }
     if (tabId === 'scene') {
@@ -469,7 +473,17 @@
       s.render[bind.slice(7)] = typeof rawVal === 'string' && isNaN(Number(rawVal)) ? rawVal : numVal;
       Events.emit('render:changed');
     } else if (bind.startsWith('world.')) {
-      s.world[bind.slice(6)] = typeof rawVal === 'string' && rawVal.startsWith('#') ? rawVal : numVal;
+      const key = bind.slice(6);
+      if (key === 'bgColor') {
+        s.world.bgColor = String(rawVal);
+        if (!s.world.bgStrength || s.world.bgStrength <= 0) {
+          s.world.bgStrength = 1.0;
+          const strIn = document.querySelector('[data-bind="world.bgStrength"]');
+          if (strIn) strIn.value = '1';
+        }
+      } else {
+        s.world[key] = numVal;
+      }
       Events.emit('world:changed');
     } else if (bind.startsWith('units.')) {
       s.units[bind.slice(6)] = bind === 'units.scale' ? numVal : String(rawVal);
@@ -520,6 +534,9 @@
 
     contentEl.querySelectorAll('[data-bind]').forEach((el) => {
       const bind = el.getAttribute('data-bind');
+      if (el.type === 'color') {
+        el.addEventListener('input', () => applyBindingValue(bind, el.value));
+      }
       el.addEventListener('change', () => {
         State.pushUndo(`Edit ${bind}`);
         applyBindingValue(bind, el.value);
@@ -619,6 +636,12 @@
         if (op === 'cycles_slot' && E3D.Extensions) E3D.Extensions.openSlot('cycles');
         if (op === 'physics_bake_ext' && E3D.Extensions) E3D.Extensions.openSlot('physics_bake');
         if (op === 'add_shapekey' && active && E3D.Rigging) { E3D.Rigging.addShapeKey(active.id); render(); }
+        if (op === 'reset_world') {
+          State.pushUndo('Reset World');
+          s.world.bgColor = '#2c2c2c';
+          s.world.bgStrength = 1.0;
+          Events.emit('world:changed');
+        }
         render();
       });
     });

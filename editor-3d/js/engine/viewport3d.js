@@ -10,6 +10,7 @@
   let perspCam = null;
   let orthoCam = null;
   let canvas = null;
+  let boxSelectEl = null;
 
   let userRoot = null;
   let helperRoot = null;
@@ -28,7 +29,9 @@
     isDragging: false,
     dragMode: null,
     lastX: 0,
-    lastY: 0
+    lastY: 0,
+    downX: 0,
+    downY: 0
   };
 
   const modalTransform = {
@@ -112,9 +115,9 @@
         color: hex,
         depthTest: false,
         transparent: true,
-        opacity: 0.92
+        opacity: 0.95
       });
-      const cyl = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 500, 6), mat);
+      const cyl = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 500, 6), mat);
       if (dir === 'x') cyl.rotation.z = Math.PI / 2;
       if (dir === 'z') cyl.rotation.x = Math.PI / 2;
       cyl.raycast = () => {};
@@ -123,16 +126,21 @@
       return holder;
     };
 
-    axisLines.x = makeAxis('x', 0xff4444);
-    axisLines.y = makeAxis('y', 0x66ee44);
-    axisLines.z = makeAxis('z', 0x4499ff);
+    axisLines.x = makeAxis('x', 0xd94c4c);
+    axisLines.y = makeAxis('y', 0x5ca642);
+    axisLines.z = makeAxis('z', 0x4180d6);
     grp.add(axisLines.x, axisLines.y, axisLines.z);
     return grp;
   }
 
   function updateAxisGuidesVisual() {
     if (!axisGuideGroup) return;
-    if (!modalTransform.active || !modalTransform.axisLock) {
+    const locking = Boolean(modalTransform.active && modalTransform.axisLock);
+    // Hide base 3-axis lines while axis-locking so only the active axis line(s) remain visible
+    if (E3D.Shading && E3D.Shading.setAxesTempHidden) {
+      E3D.Shading.setAxesTempHidden(locking);
+    }
+    if (!locking) {
       axisGuideGroup.visible = false;
       return;
     }
@@ -169,15 +177,15 @@
     const T = window.THREE;
     const group = new T.Group();
     const ring = new T.Mesh(
-      new T.RingGeometry(0.18, 0.21, 24),
+      new T.RingGeometry(0.16, 0.19, 24),
       new T.MeshBasicMaterial({ color: 0xe84848, side: T.DoubleSide, depthTest: false })
     );
     ring.raycast = () => {};
     group.add(ring);
     const pts = [
-      new T.Vector3(-0.32, 0, 0), new T.Vector3(0.32, 0, 0),
-      new T.Vector3(0, -0.32, 0), new T.Vector3(0, 0.32, 0),
-      new T.Vector3(0, 0, -0.32), new T.Vector3(0, 0, 0.32)
+      new T.Vector3(-0.28, 0, 0), new T.Vector3(0.28, 0, 0),
+      new T.Vector3(0, -0.28, 0), new T.Vector3(0, 0.28, 0),
+      new T.Vector3(0, 0, -0.28), new T.Vector3(0, 0, 0.28)
     ];
     const lines = new T.LineSegments(
       new T.BufferGeometry().setFromPoints(pts),
@@ -417,6 +425,7 @@
   function syncAllObjects() {
     if (!hasThree() || !userRoot) return;
     const s = State.get();
+    if (s.activeTool === 'cursor') s.activeTool = 'select_box';
     for (const id of Array.from(objectMap.keys())) {
       if (!s.objects[id]) {
         userRoot.remove(objectMap.get(id));
@@ -699,6 +708,37 @@
     return { ray: raycaster.ray };
   }
 
+  function ensureBoxSelectEl() {
+    if (!boxSelectEl) {
+      boxSelectEl = document.createElement('div');
+      boxSelectEl.style.cssText = 'position:fixed;border:1px dashed #e2e2e2;background:rgba(53,116,184,0.18);pointer-events:none;z-index:2000;display:none;';
+      document.body.appendChild(boxSelectEl);
+    }
+    return boxSelectEl;
+  }
+
+  function finishBoxSelect(x1, y1, x2, y2, additive) {
+    if (!camera || !canvas || typeof window.THREE === 'undefined') return;
+    const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+    const rect = canvas.getBoundingClientRect();
+    const s = State.get();
+    const matched = [];
+    for (const id of s.objectOrder) {
+      const obj = s.objects[id];
+      if (!obj || !obj.visible || !obj.selectable) continue;
+      const v = new window.THREE.Vector3(obj.location[0], obj.location[1], obj.location[2]).project(camera);
+      const sx = rect.left + (v.x * 0.5 + 0.5) * rect.width;
+      const sy = rect.top + (-v.y * 0.5 + 0.5) * rect.height;
+      if (sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) matched.push(id);
+    }
+    if (additive) {
+      State.setSelection([...s.selectedIds, ...matched], matched[matched.length - 1] || s.activeId);
+    } else {
+      State.setSelection(matched, matched[matched.length - 1] || null);
+    }
+  }
+
   function bindCanvasInput() {
     if (!canvas) return;
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -706,6 +746,8 @@
     canvas.addEventListener('mousedown', (e) => {
       orbit.lastX = e.clientX;
       orbit.lastY = e.clientY;
+      orbit.downX = e.clientX;
+      orbit.downY = e.clientY;
 
       if (modalTransform.active) {
         if (e.button === 0) finishModalTransform(false);
@@ -759,19 +801,11 @@
           return;
         }
 
-        if (State.get().activeTool === 'cursor') {
-          if (hit && hit.point) {
-            State.get().cursor.location = [hit.point.x, hit.point.y, hit.point.z];
-            if (cursorMesh) cursorMesh.position.copy(hit.point);
-            Events.emit('cursor:changed', State.get().cursor);
-          }
-          return;
-        }
-
         if (hit && hit.objectId) {
           State.selectObject(hit.objectId, e.shiftKey);
-        } else if (!e.shiftKey && State.get().mode === 'object') {
-          State.setSelection([], null);
+        } else if (State.get().mode === 'object') {
+          orbit.isDragging = true;
+          orbit.dragMode = 'box_select';
         }
       }
     });
@@ -802,6 +836,16 @@
         orbit.target.y -= right.y * dx * factor - up.y * dy * factor;
         orbit.target.z -= right.z * dx * factor - up.z * dy * factor;
         updateCameraTransform();
+      } else if (orbit.dragMode === 'box_select') {
+        const dist = Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY);
+        if (dist > 5) {
+          const el = ensureBoxSelectEl();
+          el.style.display = 'block';
+          el.style.left = `${Math.min(orbit.downX, e.clientX)}px`;
+          el.style.top = `${Math.min(orbit.downY, e.clientY)}px`;
+          el.style.width = `${Math.abs(e.clientX - orbit.downX)}px`;
+          el.style.height = `${Math.abs(e.clientY - orbit.downY)}px`;
+        }
       } else if (orbit.dragMode === 'gizmo') {
         const s = State.get();
         const active = State.getActiveObject();
@@ -834,9 +878,17 @@
       }
     });
 
-    window.addEventListener('mouseup', () => {
+    window.addEventListener('mouseup', (e) => {
       if (orbit.isDragging && orbit.dragMode === 'gizmo') {
         Events.emit('object:changed', { ids: State.get().selectedIds });
+      } else if (orbit.isDragging && orbit.dragMode === 'box_select') {
+        if (boxSelectEl) boxSelectEl.style.display = 'none';
+        const dist = Math.hypot(e.clientX - orbit.downX, e.clientY - orbit.downY);
+        if (dist > 5) {
+          finishBoxSelect(orbit.downX, orbit.downY, e.clientX, e.clientY, e.shiftKey);
+        } else if (!e.shiftKey) {
+          State.setSelection([], null);
+        }
       }
       orbit.isDragging = false;
       orbit.dragMode = null;

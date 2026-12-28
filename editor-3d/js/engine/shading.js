@@ -2,7 +2,7 @@
 (function (E3D) {
   'use strict';
 
-  const { Events, State } = E3D;
+  const { Events, State, Utils } = E3D;
 
   let scene = null;
   let renderer = null;
@@ -10,7 +10,9 @@
   let gridHelper = null;
   let axesGroup = null;
   let studioLights = null;
+  let studioHemi = null;
   let renderedAmbient = null;
+  let axesTempHidden = false;
 
   const textureCache = new Map();
 
@@ -33,13 +35,12 @@
     if (!helperRoot) return;
     helperRoot.clear();
 
-    // Larger Z-Up Floor Grid (100m x 100m, 2m spacing)
-    gridHelper = new T.GridHelper(100, 50, 0x525252, 0x353535);
+    // Restored original grid colors (0x4a4a4a, 0x303030)
+    gridHelper = new T.GridHelper(100, 50, 0x4a4a4a, 0x303030);
     gridHelper.rotation.x = Math.PI / 2;
     gridHelper.raycast = () => {};
     helperRoot.add(gridHelper);
 
-    // X (Red), Y (Green), Z (Blue) Axes
     axesGroup = new T.Group();
     const makeLine = (p1, p2, col) => {
       const geo = new T.BufferGeometry().setFromPoints([new T.Vector3(...p1), new T.Vector3(...p2)]);
@@ -54,20 +55,19 @@
     );
     helperRoot.add(axesGroup);
 
-    // Soft Studio Lighting (Solid / Material Preview)
+    // Soft Studio Lighting
     studioLights = new T.Group();
     const ambient = new T.AmbientLight(0xffffff, 0.35);
-    const hemi = new T.HemisphereLight(0xf4f7ff, 0x62666e, 1.0);
+    studioHemi = new T.HemisphereLight(0xf4f7ff, 0x62666e, 1.0);
     const key = new T.DirectionalLight(0xffffff, 0.82);
     key.position.set(6, -5, 8);
     const fill = new T.DirectionalLight(0xdbe4f0, 0.48);
     fill.position.set(-6, -4, 3);
     const rim = new T.DirectionalLight(0x9ec0f5, 0.32);
     rim.position.set(-4, 7, 5);
-    studioLights.add(ambient, hemi, key, fill, rim);
+    studioLights.add(ambient, studioHemi, key, fill, rim);
     scene.add(studioLights);
 
-    // Soft GI Fill for Rendered mode so shadows are gentle rather than pitch black
     renderedAmbient = new T.HemisphereLight(0xf0f4ff, 0x4b4e54, 0.52);
     scene.add(renderedAmbient);
   }
@@ -154,20 +154,42 @@
       textureCache.clear();
     },
 
+    setAxesTempHidden(hidden) {
+      axesTempHidden = Boolean(hidden);
+      if (axesGroup) {
+        const vp = State.get().viewport;
+        axesGroup.visible = !axesTempHidden && vp.overlays && vp.showAxes;
+      }
+    },
+
     applySceneShading() {
       if (!scene || !E3D.Viewport3D) return;
       const T = window.THREE;
       const s = State.get();
       const vp = s.viewport;
 
-      if (vp.shading === 'rendered' || vp.shading === 'material') {
-        scene.background = new T.Color(s.world.bgColor || '#262626');
+      const rawHex = (s.world && s.world.bgColor) || '#2c2c2c';
+      const str = Utils.clamp(s.world && s.world.bgStrength !== undefined ? s.world.bgStrength : 1.0, 0, 10);
+      const worldCol = new T.Color(rawHex);
+      const isDefaultWorld = rawHex.toLowerCase() === '#2c2c2c' && Math.abs(str - 1.0) < 0.001;
+
+      if (isDefaultWorld) {
+        scene.background = new T.Color('#272727');
       } else {
-        scene.background = new T.Color('#1e1e1e');
+        scene.background = worldCol.clone().multiplyScalar(Math.min(str, 2.5));
+      }
+
+      if (studioHemi) {
+        studioHemi.color.copy(isDefaultWorld ? new T.Color(0xf4f7ff) : worldCol.clone().lerp(new T.Color(0xffffff), 0.55));
+        studioHemi.intensity = isDefaultWorld ? 1.0 : Utils.clamp(str, 0.25, 3.0);
+      }
+      if (renderedAmbient) {
+        renderedAmbient.color.copy(isDefaultWorld ? new T.Color(0xf0f4ff) : worldCol);
+        renderedAmbient.intensity = 0.52 * Utils.clamp(str, 0.05, 3.0);
       }
 
       if (gridHelper) gridHelper.visible = vp.overlays && vp.showGrid;
-      if (axesGroup) axesGroup.visible = vp.overlays && vp.showAxes;
+      if (axesGroup) axesGroup.visible = !axesTempHidden && vp.overlays && vp.showAxes;
       if (studioLights) studioLights.visible = vp.shading === 'solid' || vp.shading === 'material';
       if (renderedAmbient) renderedAmbient.visible = vp.shading === 'rendered';
 
