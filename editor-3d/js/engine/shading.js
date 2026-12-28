@@ -16,6 +16,25 @@
 
   const textureCache = new Map();
 
+  function kelvinToRGB(kelvin) {
+    const temp = Utils.clamp(kelvin || 5500, 1000, 12000) / 100;
+    let r, g, b;
+    if (temp <= 66) {
+      r = 255;
+      g = 99.4708025861 * Math.log(temp) - 161.1195681661;
+      b = temp <= 19 ? 0 : 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+    } else {
+      r = 329.698727446 * Math.pow(temp - 60, -0.1332047592);
+      g = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
+      b = 255;
+    }
+    return [
+      Utils.clamp(r / 255, 0, 1),
+      Utils.clamp(g / 255, 0, 1),
+      Utils.clamp(b / 255, 0, 1)
+    ];
+  }
+
   function loadTextureFromAsset(assetId) {
     if (!assetId) return null;
     if (textureCache.has(assetId)) return textureCache.get(assetId);
@@ -35,7 +54,6 @@
     if (!helperRoot) return;
     helperRoot.clear();
 
-    // Restored original grid colors (0x4a4a4a, 0x303030)
     gridHelper = new T.GridHelper(100, 50, 0x4a4a4a, 0x303030);
     gridHelper.rotation.x = Math.PI / 2;
     gridHelper.raycast = () => {};
@@ -55,7 +73,6 @@
     );
     helperRoot.add(axesGroup);
 
-    // Soft Studio Lighting
     studioLights = new T.Group();
     const ambient = new T.AmbientLight(0xffffff, 0.35);
     studioHemi = new T.HemisphereLight(0xf4f7ff, 0x62666e, 1.0);
@@ -106,6 +123,8 @@
 
     const mapTex = loadTextureFromAsset(matRec.mapAssetId);
     const normTex = loadTextureFromAsset(matRec.normalAssetId);
+    const isThinWall = Boolean(matRec.thinWall);
+    const effectiveAlpha = isThinWall ? Math.min(matRec.alpha, 0.85) : matRec.alpha;
     return new T.MeshPhysicalMaterial({
       color: new T.Color(matRec.baseColor || '#cccccc'),
       metalness: matRec.metallic,
@@ -120,10 +139,10 @@
       map: mapTex || null,
       normalMap: normTex || null,
       wireframe: Boolean(matRec.wireframe),
-      transparent: xray || matRec.alpha < 1.0,
-      opacity: xray ? Math.min(xrayAlpha, matRec.alpha) : matRec.alpha,
+      transparent: xray || effectiveAlpha < 1.0,
+      opacity: xray ? Math.min(xrayAlpha, effectiveAlpha) : effectiveAlpha,
       flatShading: !obj.shadeSmooth,
-      side: matRec.doubleSided ? T.DoubleSide : T.FrontSide
+      side: (matRec.doubleSided || isThinWall) ? T.DoubleSide : T.FrontSide
     });
   }
 
@@ -132,10 +151,15 @@
     const T = window.THREE;
     const r = State.get().render;
     const vt = r.viewTransform;
-    if (vt === 'AgX' || vt === 'Filmic') renderer.toneMapping = T.ACESFilmicToneMapping;
-    else if (vt === 'Khronos PBR Neutral') renderer.toneMapping = T.ReinhardToneMapping;
-    else renderer.toneMapping = T.NoToneMapping;
-    renderer.toneMappingExposure = Math.pow(2, r.exposure || 0);
+    if (vt === 'AgX' || vt === 'Filmic' || vt === 'ACES 2.0' || vt === 'ACES 1.3') {
+      renderer.toneMapping = T.ACESFilmicToneMapping;
+    } else if (vt === 'Khronos PBR Neutral') {
+      renderer.toneMapping = T.ReinhardToneMapping;
+    } else {
+      renderer.toneMapping = T.NoToneMapping;
+    }
+    const wsBoost = r.workingSpace === 'ACEScg' ? 1.08 : 1.0;
+    renderer.toneMappingExposure = Math.pow(2, r.exposure || 0) * wsBoost;
   }
 
   const Shading = {
@@ -214,7 +238,17 @@
           });
         } else if (obj.type === 'light') {
           const light = threeObj.getObjectByProperty('isLight', true);
-          if (light) light.visible = vp.shading === 'rendered' || vp.shading === 'material';
+          if (light) {
+            const d = obj.data || {};
+            light.visible = vp.shading === 'rendered' || vp.shading === 'material';
+            if (d.useTemp) {
+              const [tr, tg, tb] = kelvinToRGB(d.temperature || 5500);
+              light.color.setRGB(tr, tg, tb);
+            } else {
+              light.color.set(d.color || '#ffffff');
+            }
+            light.intensity = ((d.power || 1000) / 380) * Math.pow(2, d.exposure || 0);
+          }
         }
       }
       Shading.updateSelectionVisuals();

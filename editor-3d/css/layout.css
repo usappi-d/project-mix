@@ -23,7 +23,7 @@
 .e3d-topbar-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -37,13 +37,13 @@
 .app-brand {
   display: flex;
   align-items: center;
-  margin-right: 10px;
+  margin-right: 0;
   flex-shrink: 0;
 }
 
 .brand-badge {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: none;
   background: transparent;
@@ -74,7 +74,7 @@
 }
 
 .menu-root-btn {
-  padding: 3px 8px;
+  padding: 3px 6px;
   font-size: 11px;
   font-weight: 600;
   border-radius: 2px;
@@ -138,7 +138,7 @@
   gap: 4px;
 }
 
-/* 2. Option Bar (#option-bar) - exact match with image-editor */
+/* 2. Option Bar (#option-bar) */
 #option-bar {
   display: flex;
   align-items: center;
@@ -177,7 +177,7 @@
   background: #222222;
 }
 
-/* 3. Left Tool Bar (#tool-bar) - exact match with image-editor */
+/* 3. Left Tool Bar (#tool-bar) - hidden scrollbar so 21 tools never clip or turn white */
 #tool-bar {
   width: 46px;
   padding: 6px 0 8px;
@@ -188,10 +188,13 @@
   align-items: center;
   flex-shrink: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-#tool-bar.two-cols {
-  width: 82px;
+#tool-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .e3d-toolbar-list {
@@ -201,18 +204,10 @@
   width: 100%;
 }
 
-#tool-bar.two-cols .e3d-toolbar-list {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 4px;
-  padding: 0 4px;
-}
-
 .tool-btn {
   width: 34px;
-  height: 30px;
-  margin-bottom: 3px;
+  height: 28px;
+  margin-bottom: 2px;
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
@@ -463,7 +458,7 @@
   gap: 2px;
 }
 
-/* 4. Status Bar (#status-bar) - exact match with image-editor */
+/* 4. Status Bar (#status-bar) */
 #status-bar {
   display: flex;
   align-items: center;

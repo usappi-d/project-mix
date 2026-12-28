@@ -230,10 +230,11 @@
     compileMeshDataToBufferGeometry,
     createThreeObject,
 
-    addPrimitive(kind, subType = null) {
+    addPrimitive(kind, subType = null, customLocation = null) {
       const s = State.get();
       State.pushUndo(`Add ${subType || kind}`);
-      const loc = [...s.cursor.location];
+      // Always spawn at world origin (0, 0, 0) unless explicitly positioned by interactive tool
+      const loc = Array.isArray(customLocation) ? [...customLocation] : [0, 0, 0];
       let obj = null;
 
       if (kind === 'mesh') {
