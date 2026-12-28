@@ -7,7 +7,7 @@
   background: var(--bg-app);
 }
 
-/* 1st Row: Top Menu Bar (28px, #323232, border-bottom #1a1a1a, padding 0 8px) */
+/* 1st Row: Top Menu Bar (height: 28px, #323232, border-bottom: 1px solid #1a1a1a, padding: 0 8px) */
 #menu-bar,
 .e3d-topbar {
   display: flex;
@@ -21,15 +21,23 @@
   gap: 8px;
 }
 
-.e3d-topbar-left,
-.e3d-topbar-right {
+.e3d-topbar-left {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
+  flex-shrink: 0;
 }
 
-/* Brand Icon Only (24x24px, transparent, no border, padding 0) */
+.e3d-topbar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* Brand Logo Only (24x24px, transparent, no border, padding 0) */
 .app-brand {
   display: inline-flex;
   align-items: center;
@@ -37,6 +45,7 @@
   width: 24px;
   height: 24px;
   padding: 0;
+  margin: 0;
   background: transparent;
   border: none;
   flex-shrink: 0;
@@ -84,6 +93,7 @@
   cursor: pointer;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   white-space: nowrap;
 }
@@ -100,9 +110,9 @@
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-left: 6px;
-  padding-left: 8px;
-  border-left: 1px solid var(--border-panel);
+  margin-right: 6px;
+  padding-right: 8px;
+  border-right: 1px solid var(--border-panel);
   min-width: 0;
 }
 
@@ -120,6 +130,7 @@
   cursor: pointer;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -140,7 +151,7 @@
   gap: 4px;
 }
 
-/* 2nd Row: Tool Options Bar (34px, #323232, border-bottom #1a1a1a, padding 0 10px) */
+/* 2nd Row: Tool Options Bar (height: 34px, #323232, border-bottom: 1px solid #1a1a1a, padding: 0 10px) */
 .e3d-toolsettings {
   display: flex;
   align-items: center;
@@ -159,7 +170,7 @@
   gap: 6px;
 }
 
-/* Main Workspace Container */
+/* Main Workspace */
 .e3d-workspace {
   flex: 1 1 auto;
   display: flex;
@@ -168,7 +179,7 @@
   background: var(--bg-app);
 }
 
-/* Left Tool Strip (46px, #323232, border-right #1a1a1a) */
+/* Left Toolbar (width: 46px, #323232, border-right: 1px solid #1a1a1a) */
 .e3d-toolbar {
   width: 46px;
   flex-shrink: 0;
@@ -218,7 +229,7 @@
   color: #ffffff;
 }
 
-/* Columns & Rows */
+/* Center Area (#1e1e1e) */
 .e3d-col {
   display: flex;
   flex-direction: column;
@@ -231,7 +242,7 @@
   background: var(--bg-canvas-outer);
 }
 
-/* Right Panel Dock (340px, min 240px, max 520px, #323232) */
+/* Right Panel Dock (width: 340px, min 240px, max 520px, #323232) */
 .e3d-col-right {
   width: 340px;
   min-width: 240px;
@@ -271,7 +282,7 @@
   cursor: row-resize;
 }
 
-/* Area Boxes */
+/* Area Containers */
 .e3d-area {
   display: flex;
   flex-direction: column;
@@ -310,7 +321,7 @@
   height: auto !important;
 }
 
-/* Area Headers (26px, #2a2a2a, border-bottom #1a1a1a) */
+/* Area Header (26px, #2a2a2a, border-bottom #1a1a1a) */
 .e3d-area-header {
   display: flex;
   align-items: center;
@@ -338,7 +349,7 @@
 }
 
 .e3d-hdr-btn {
-  height: 20px;
+  height: 22px;
   padding: 0 6px;
   background: transparent;
   border: 1px solid transparent;
@@ -346,6 +357,7 @@
   cursor: pointer;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
@@ -419,12 +431,13 @@
 
 .e3d-nav-btn {
   width: 46px;
-  height: 20px;
+  height: 22px;
   background: var(--bg-surface);
   border: 1px solid var(--border-control);
   border-radius: 2px;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   cursor: pointer;
 }
@@ -439,7 +452,7 @@
   gap: 2px;
 }
 
-/* Bottom Status Bar (24px, #323232, border-top #1a1a1a, 11px, #b8b8b8) */
+/* Bottom Status Bar (height: 24px, #323232, border-top: 1px solid #1a1a1a, 11px, #b8b8b8) */
 #status-bar,
 .e3d-statusbar {
   display: flex;
