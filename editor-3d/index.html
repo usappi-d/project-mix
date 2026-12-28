@@ -5,19 +5,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="app.title">Project-Mix 3D</title>
-  <link rel="stylesheet" href="css/theme.css?v=1">
-  <link rel="stylesheet" href="css/layout.css?v=1">
+  <link rel="stylesheet" href="css/theme.css?v=2">
+  <link rel="stylesheet" href="css/layout.css?v=2">
+  <link rel="stylesheet" href="css/panels.css?v=2">
 </head>
 <body class="e3d-body">
   <div id="e3d-app" class="e3d-app">
-    <!-- Topbar -->
-    <header id="e3d-topbar" class="e3d-topbar" role="banner">
+    <!-- Top Menu Bar (28px, #323232) -->
+    <header id="menu-bar" class="e3d-topbar" role="banner">
       <div class="e3d-topbar-left">
-        <div class="e3d-brand" id="e3d-brand">
-          <img src="assets/pm-logo.png?v=1" alt="Pm" class="e3d-brand-logo"
-               onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">
-          <span class="e3d-brand-fallback" aria-hidden="true">Pm</span>
-          <span class="e3d-brand-name">Project-Mix 3D</span>
+        <div class="app-brand" title="Project-Mix 3D">
+          <span class="brand-badge">
+            <img src="assets/pm-logo.png?v=2" alt="Pm" class="brand-logo-img"
+                 onerror="this.style.display='none';this.nextElementSibling.style.display='inline';" />
+            <span class="brand-logo-fallback" style="display:none;">Pm</span>
+          </span>
         </div>
 
         <nav class="e3d-menubar" id="e3d-menubar" aria-label="Main Menu">
@@ -50,28 +52,23 @@
           </select>
         </div>
 
-        <button type="button" id="e3d-btn-assets" class="e3d-btn e3d-btn-compact"
+        <button type="button" id="e3d-btn-lang" class="chip-btn"
+                data-i18n-title="topbar.lang_tip" title="表示言語切替 (JA / EN)">JA / EN</button>
+
+        <button type="button" id="e3d-btn-assets" class="chip-btn"
                 data-i18n-title="topbar.project_assets_tip" title="Project-Mix 共通アセット連携">
-          <svg class="e3d-svg" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="2" y="2" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.4"/>
-            <rect x="9" y="2" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.4"/>
-            <rect x="2" y="9" width="5" height="5" fill="none" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M9 11.5h5M11.5 9v5" stroke="currentColor" stroke-width="1.4"/>
-          </svg>
-          <span data-i18n="topbar.project_assets">Assets</span>
+          <span class="sync-dot" aria-hidden="true"></span>
+          <span>Sync Asset</span>
         </button>
 
-        <button type="button" id="e3d-btn-extensions" class="e3d-btn e3d-btn-compact"
+        <button type="button" id="e3d-btn-extensions" class="ext-badge"
                 data-i18n-title="topbar.extensions_tip" title="[拡張] 高負荷レンダリング・物理ベイクスロット">
           <span data-i18n="topbar.extensions">[拡張]</span>
         </button>
-
-        <button type="button" id="e3d-btn-lang" class="e3d-btn e3d-btn-compact e3d-btn-lang"
-                data-i18n-title="topbar.lang_tip" title="表示言語切替 (JA / EN)">JA / EN</button>
       </div>
     </header>
 
-    <!-- Tool Settings Bar -->
+    <!-- 2nd Row Tool Options Bar (34px, #323232) -->
     <div id="e3d-toolsettings" class="e3d-toolsettings">
       <div class="e3d-ts-group">
         <select id="e3d-mode-select" class="e3d-select" data-i18n-title="mode.tip" title="作業モード切替 (Tab)">
@@ -115,7 +112,7 @@
               <path d="M4 3v5a4 4 0 0 0 8 0V3M4 6h2M10 6h2" fill="none" stroke="currentColor" stroke-width="1.5"/>
             </svg>
           </button>
-          <select id="e3d-snap-target" class="e3d-select e3d-select-compact" data-i18n-title="snap.target_tip" title="スナップターゲット">
+          <select id="e3d-snap-target" class="e3d-select" data-i18n-title="snap.target_tip" title="スナップターゲット">
             <option value="increment" data-i18n="snap.increment">Increment</option>
             <option value="vertex" data-i18n="snap.vertex">Vertex</option>
             <option value="edge" data-i18n="snap.edge">Edge</option>
@@ -131,7 +128,7 @@
               <circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.3"/>
             </svg>
           </button>
-          <select id="e3d-prop-falloff" class="e3d-select e3d-select-compact" data-i18n-title="prop.falloff_tip" title="フォールオフ曲線">
+          <select id="e3d-prop-falloff" class="e3d-select" data-i18n-title="prop.falloff_tip" title="フォールオフ曲線">
             <option value="smooth" data-i18n="falloff.smooth">Smooth</option>
             <option value="sphere" data-i18n="falloff.sphere">Sphere</option>
             <option value="root" data-i18n="falloff.root">Root</option>
@@ -147,13 +144,17 @@
       </div>
     </div>
 
-    <!-- Non-overlapping Tiled Workspace -->
+    <!-- Main Workspace -->
     <main id="e3d-workspace" class="e3d-workspace">
-      <!-- Left Column (Main + Bottom Areas) -->
+      <!-- Left Tool Strip (46px, #323232) -->
+      <aside id="e3d-toolbar" class="e3d-toolbar" aria-label="Toolbar">
+        <div id="e3d-toolbar-list" class="e3d-toolbar-list"></div>
+      </aside>
+
+      <!-- Center Column (Viewport + Bottom Area, #1e1e1e) -->
       <div id="e3d-col-left" class="e3d-col e3d-col-left">
-        <!-- Main Row (Optional Split Secondary + Primary Area) -->
         <div id="e3d-row-main" class="e3d-row e3d-row-main">
-          <!-- Secondary Area (Collapsed by default, shown in UV/Shading/TexPaint) -->
+          <!-- Secondary Area -->
           <section id="area-secondary" class="e3d-area is-hidden" data-area-id="secondary" data-editor="uv">
             <header class="e3d-area-header">
               <div class="e3d-area-header-left">
@@ -216,13 +217,11 @@
             <div class="e3d-area-body e3d-viewport-wrap" id="main-area-body">
               <canvas id="e3d-canvas" class="e3d-canvas"></canvas>
 
-              <!-- Viewport Overlay Info -->
               <div id="e3d-vp-info" class="e3d-vp-info">
                 <div id="e3d-vp-textinfo" class="e3d-vp-textinfo">(1) Perspective | Scene | Cube</div>
                 <div id="e3d-vp-stats" class="e3d-vp-stats">Objects: 1/1 | Verts: 8 | Edges: 12 | Faces: 6 | Tris: 12</div>
               </div>
 
-              <!-- Navigation Gizmo & Quick Camera Icons -->
               <div id="e3d-nav-widget" class="e3d-nav-widget">
                 <canvas id="e3d-nav-gizmo" width="84" height="84" data-i18n-title="vp.nav_gizmo_tip" title="軸クリックで視点切替 / ドラッグで回転"></canvas>
                 <div class="e3d-nav-quick">
@@ -232,12 +231,7 @@
                 </div>
               </div>
 
-              <!-- Left Toolbar [T] -->
-              <aside id="e3d-toolbar" class="e3d-toolbar" aria-label="Toolbar">
-                <div id="e3d-toolbar-list" class="e3d-toolbar-list"></div>
-              </aside>
-
-              <!-- Right Sidebar [N] -->
+              <!-- Right Floating Sidebar [N] -->
               <aside id="e3d-sidebar" class="e3d-sidebar is-collapsed" aria-label="Sidebar">
                 <div class="e3d-sidebar-tabs">
                   <button type="button" class="e3d-sb-tab is-active" data-sb-tab="item" data-i18n="sb.item">Item</button>
@@ -304,9 +298,8 @@
 
       <div id="splitter-right" class="e3d-splitter e3d-splitter-v" data-split="right"></div>
 
-      <!-- Right Column (Outliner + Properties) -->
+      <!-- Right Panel Dock (340px, #323232) -->
       <div id="e3d-col-right" class="e3d-col e3d-col-right">
-        <!-- Outliner Area -->
         <section id="area-outliner" class="e3d-area e3d-area-outliner" data-area-id="outliner" data-editor="outliner">
           <header class="e3d-area-header">
             <div class="e3d-area-header-left">
@@ -327,7 +320,6 @@
 
         <div id="splitter-props" class="e3d-splitter e3d-splitter-h" data-split="props"></div>
 
-        <!-- Properties Area -->
         <section id="area-properties" class="e3d-area e3d-area-properties" data-area-id="properties" data-editor="properties">
           <header class="e3d-area-header">
             <div class="e3d-area-header-left">
@@ -339,15 +331,15 @@
             </div>
           </header>
           <div class="e3d-area-body e3d-props-shell" id="properties-area-body">
-            <nav id="e3d-props-tabs" class="e3d-props-tabs" aria-label="Property Categories"></nav>
+            <nav id="e3d-props-tabs" class="panel-tabs e3d-props-tabs" aria-label="Property Categories"></nav>
             <div id="e3d-props-content" class="e3d-props-content e3d-scroll"></div>
           </div>
         </section>
       </div>
     </main>
 
-    <!-- Status Bar -->
-    <footer id="e3d-statusbar" class="e3d-statusbar" role="contentinfo">
+    <!-- Bottom Status Bar (24px, #323232) -->
+    <footer id="status-bar" class="e3d-statusbar" role="contentinfo">
       <div class="e3d-status-left" id="e3d-status-hints">
         <span>[LMB] Select</span>
         <span>[MMB] Orbit</span>
@@ -358,12 +350,12 @@
       <div class="e3d-status-right">
         <span id="e3d-status-autosave" class="e3d-status-pill" data-i18n="status.autosave_ready">AutoSave: Ready</span>
         <span id="e3d-status-stats" class="e3d-status-stats">Verts: 8 | Faces: 6 | Objects: 1</span>
-        <span class="e3d-status-version">Project-Mix 3D v1.0</span>
+        <span class="e3d-status-version">Project-Mix 3D</span>
       </div>
     </footer>
   </div>
 
-  <!-- Floating Overlays & Modals -->
+  <!-- Overlays & Modals -->
   <div id="e3d-dropdown-layer" class="e3d-overlay-layer"></div>
   <div id="e3d-pie-layer" class="e3d-overlay-layer"></div>
   <div id="e3d-modal-layer" class="e3d-modal-layer is-hidden" role="dialog" aria-modal="true">
@@ -378,38 +370,38 @@
     </div>
   </div>
 
-  <!-- Three.js UMD (file:// compatible, zero build) -->
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/OBJLoader.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/OBJExporter.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/STLExporter.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/PLYLoader.js?v=1"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/PLYExporter.js?v=1"></script>
+  <!-- Three.js UMD -->
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/OBJLoader.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/OBJExporter.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/STLLoader.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/STLExporter.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/PLYLoader.js?v=2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/PLYExporter.js?v=2"></script>
 
-  <!-- Project-Mix 3D Core & Modules -->
-  <script defer src="js/core/namespace.js?v=1"></script>
-  <script defer src="js/core/i18n.js?v=1"></script>
-  <script defer src="js/core/state.js?v=1"></script>
-  <script defer src="js/core/persistence.js?v=1"></script>
-  <script defer src="js/engine/viewport3d.js?v=1"></script>
-  <script defer src="js/engine/shading.js?v=1"></script>
-  <script defer src="js/engine/primitives.js?v=1"></script>
-  <script defer src="js/engine/mesh-edit.js?v=1"></script>
-  <script defer src="js/engine/modifiers.js?v=1"></script>
-  <script defer src="js/engine/sculpt-paint.js?v=1"></script>
-  <script defer src="js/editors/outliner.js?v=1"></script>
-  <script defer src="js/editors/properties.js?v=1"></script>
-  <script defer src="js/editors/uv-editor.js?v=1"></script>
-  <script defer src="js/editors/node-editor.js?v=1"></script>
-  <script defer src="js/editors/timeline.js?v=1"></script>
-  <script defer src="js/editors/rigging.js?v=1"></script>
-  <script defer src="js/io/exporters.js?v=1"></script>
-  <script defer src="js/io/extensions.js?v=1"></script>
-  <script defer src="js/ui/workspace.js?v=1"></script>
-  <script defer src="js/ui/controls.js?v=1"></script>
-  <script defer src="js/ui/main.js?v=1"></script>
+  <!-- Project-Mix 3D Modules -->
+  <script defer src="js/core/namespace.js?v=2"></script>
+  <script defer src="js/core/i18n.js?v=2"></script>
+  <script defer src="js/core/state.js?v=2"></script>
+  <script defer src="js/core/persistence.js?v=2"></script>
+  <script defer src="js/engine/viewport3d.js?v=2"></script>
+  <script defer src="js/engine/shading.js?v=2"></script>
+  <script defer src="js/engine/primitives.js?v=2"></script>
+  <script defer src="js/engine/mesh-edit.js?v=2"></script>
+  <script defer src="js/engine/modifiers.js?v=2"></script>
+  <script defer src="js/engine/sculpt-paint.js?v=2"></script>
+  <script defer src="js/editors/outliner.js?v=2"></script>
+  <script defer src="js/editors/properties.js?v=2"></script>
+  <script defer src="js/editors/uv-editor.js?v=2"></script>
+  <script defer src="js/editors/node-editor.js?v=2"></script>
+  <script defer src="js/editors/timeline.js?v=2"></script>
+  <script defer src="js/editors/rigging.js?v=2"></script>
+  <script defer src="js/io/exporters.js?v=2"></script>
+  <script defer src="js/io/extensions.js?v=2"></script>
+  <script defer src="js/ui/workspace.js?v=2"></script>
+  <script defer src="js/ui/controls.js?v=2"></script>
+  <script defer src="js/ui/main.js?v=2"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 (function (E3D) {
   'use strict';
 
-  const { Events, State, Utils } = E3D;
+  const { Events, State, Utils, I18n } = E3D;
 
   let renderer = null;
   let scene = null;
@@ -11,50 +11,51 @@
   let orthoCam = null;
   let canvas = null;
 
-  // Groups inside Three.js Scene (Z-Up)
   let userRoot = null;
   let helperRoot = null;
   let gizmoRoot = null;
   let cursorMesh = null;
+  let axisGuideGroup = null;
+  const axisLines = {};
 
-  // Maps: objId -> THREE.Object3D
   const objectMap = new Map();
 
-  // Orbit Camera Controller State (Z-Up Spherical)
   const orbit = {
     target: { x: 0, y: 0, z: 0 },
     radius: 7.5,
-    theta: 0.78, // azimuth around Z
-    phi: 1.05,   // polar angle from +Z
+    theta: 0.78,
+    phi: 1.05,
     isDragging: false,
-    dragMode: null, // 'orbit' | 'pan' | 'gizmo' | 'modal_transform' | 'box_select'
+    dragMode: null,
     lastX: 0,
-    lastY: 0,
-    downX: 0,
-    downY: 0
+    lastY: 0
   };
 
-  // Interactive Modal Transform (G / R / S)
+  // Modal Transform for Object Mode AND Edit Mode (move/rotate/scale/extrude/inset/bevel)
   const modalTransform = {
     active: false,
-    type: null, // 'move' | 'rotate' | 'scale'
-    axisLock: null, // null | 'x' | 'y' | 'z' | 'xy' | 'yz' | 'xz'
+    type: null, // 'move'|'rotate'|'scale'|'extrude'|'inset'|'bevel'
+    contextMode: 'object', // 'object'|'edit'
+    axisLock: null, // null|'x'|'y'|'z'|'xy'|'yz'|'xz'
     localSpace: false,
     numericBuffer: '',
     startX: 0,
     startY: 0,
-    snapshots: [] // { id, loc, rot, scale }
+    originWorld: [0, 0, 0],
+    extrudeNormal: [0, 0, 1],
+    snapshots: [],
+    editSnapshot: null // { objId, baseVerts, selVerts, pivotLocal, baseMeshData }
   };
 
-  // Active 3D Transform Gizmo Drag
   const gizmoDrag = {
-    axis: null, // 'x'|'y'|'z'
-    mode: null, // 'move'|'rotate'|'scale'
-    startMouse: { x: 0, y: 0 },
+    axis: null,
+    mode: null,
+    startX: 0,
+    startY: 0,
+    originWorld: [0, 0, 0],
     snapshots: []
   };
 
-  // Walk Navigation Keys
   const walkKeys = new Set();
   let walkActive = false;
 
@@ -64,7 +65,6 @@
 
   function updateCameraTransform() {
     if (!hasThree() || !perspCam || !orthoCam) return;
-    const T = window.THREE;
     const sinP = Math.sin(orbit.phi);
     const cosP = Math.cos(orbit.phi);
     const cosT = Math.cos(orbit.theta);
@@ -102,22 +102,86 @@
     camera = s.viewport.ortho ? orthoCam : perspCam;
   }
 
+  function createAxisGuides() {
+    const T = window.THREE;
+    const grp = new T.Group();
+    grp.renderOrder = 997;
+
+    const makeAxis = (dir, hex) => {
+      const holder = new T.Group();
+      const mat = new T.MeshBasicMaterial({
+        color: hex,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.92
+      });
+      const cyl = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 500, 6), mat);
+      if (dir === 'x') cyl.rotation.z = Math.PI / 2;
+      if (dir === 'z') cyl.rotation.x = Math.PI / 2;
+      holder.add(cyl);
+      holder.visible = false;
+      return holder;
+    };
+
+    axisLines.x = makeAxis('x', 0xff4444);
+    axisLines.y = makeAxis('y', 0x66ee44);
+    axisLines.z = makeAxis('z', 0x4499ff);
+    grp.add(axisLines.x, axisLines.y, axisLines.z);
+    return grp;
+  }
+
+  function updateAxisGuidesVisual() {
+    if (!axisGuideGroup) return;
+    if (!modalTransform.active || !modalTransform.axisLock) {
+      axisGuideGroup.visible = false;
+      return;
+    }
+    axisGuideGroup.visible = true;
+    const o = modalTransform.originWorld;
+    axisGuideGroup.position.set(o[0], o[1], o[2]);
+
+    const activeObj = State.getActiveObject();
+    if (modalTransform.localSpace && activeObj) {
+      axisGuideGroup.rotation.set(
+        Utils.degToRad(activeObj.rotation[0]),
+        Utils.degToRad(activeObj.rotation[1]),
+        Utils.degToRad(activeObj.rotation[2])
+      );
+    } else {
+      axisGuideGroup.rotation.set(0, 0, 0);
+    }
+
+    const lock = modalTransform.axisLock;
+    axisLines.x.visible = lock.includes('x');
+    axisLines.y.visible = lock.includes('y');
+    axisLines.z.visible = lock.includes('z');
+
+    const dist = camera ? camera.position.distanceTo(axisGuideGroup.position) : 6;
+    const thicknessScale = Math.max(0.4, dist * 0.14);
+    ['x', 'y', 'z'].forEach((k) => {
+      if (k === 'x') axisLines[k].scale.set(1, thicknessScale, thicknessScale);
+      if (k === 'y') axisLines[k].scale.set(thicknessScale, 1, thicknessScale);
+      if (k === 'z') axisLines[k].scale.set(thicknessScale, thicknessScale, 1);
+    });
+  }
+
   function createCursorGizmo() {
     const T = window.THREE;
     const group = new T.Group();
-    const ringGeo = new T.RingGeometry(0.18, 0.21, 24);
-    const ringMat = new T.MeshBasicMaterial({ color: 0xe84848, side: T.DoubleSide, depthTest: false });
-    const ring = new T.Mesh(ringGeo, ringMat);
+    const ring = new T.Mesh(
+      new T.RingGeometry(0.18, 0.21, 24),
+      new T.MeshBasicMaterial({ color: 0xe84848, side: T.DoubleSide, depthTest: false })
+    );
     group.add(ring);
-
     const pts = [
       new T.Vector3(-0.32, 0, 0), new T.Vector3(0.32, 0, 0),
       new T.Vector3(0, -0.32, 0), new T.Vector3(0, 0.32, 0),
       new T.Vector3(0, 0, -0.32), new T.Vector3(0, 0, 0.32)
     ];
-    const lineGeo = new T.BufferGeometry().setFromPoints(pts);
-    const lineMat = new T.LineBasicMaterial({ color: 0xffffff, depthTest: false });
-    group.add(new T.LineSegments(lineGeo, lineMat));
+    group.add(new T.LineSegments(
+      new T.BufferGeometry().setFromPoints(pts),
+      new T.LineBasicMaterial({ color: 0xffffff, depthTest: false })
+    ));
     group.renderOrder = 999;
     return group;
   }
@@ -142,7 +206,6 @@
       cone.position.copy(ax.dir).multiplyScalar(0.95);
       cone.rotation.set(ax.rot[0], ax.rot[1], ax.rot[2]);
       cone.userData.gizmoAxis = ax.id;
-
       g.add(shaft, cone);
     });
     return g;
@@ -167,22 +230,17 @@
       gizmoRoot.rotation.set(0, 0, 0);
     }
     const dist = camera ? camera.position.distanceTo(gizmoRoot.position) : 6;
-    const scaleFactor = Math.max(0.4, dist * 0.14);
-    gizmoRoot.scale.setScalar(scaleFactor);
+    gizmoRoot.scale.setScalar(Math.max(0.4, dist * 0.14));
   }
 
   function drawNavGizmo() {
     const gc = document.getElementById('e3d-nav-gizmo');
     if (!gc || !camera) return;
     const ctx = gc.getContext('2d');
-    const w = gc.width;
-    const h = gc.height;
+    const w = gc.width, h = gc.height;
     ctx.clearRect(0, 0, w, h);
 
-    const cx = w / 2;
-    const cy = h / 2;
-    const r = 28;
-
+    const cx = w / 2, cy = h / 2, r = 28;
     ctx.beginPath();
     ctx.arc(cx, cy, 36, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(28, 28, 28, 0.55)';
@@ -228,13 +286,52 @@
     }
   }
 
+  // Screen-space dot product projection so dragging along an axis NEVER moves backwards from any camera angle
+  function projectMouseAlongWorldAxis(originArr, axisVec3, mouseDx, mouseDy) {
+    if (!camera || !canvas || typeof window.THREE === 'undefined') return mouseDx * 0.01;
+    const T = window.THREE;
+    const origin = new T.Vector3(originArr[0], originArr[1], originArr[2]);
+    const tip = origin.clone().add(axisVec3);
+    const p0 = origin.clone().project(camera);
+    const p1 = tip.clone().project(camera);
+
+    const hw = (canvas.clientWidth || 800) * 0.5;
+    const hh = (canvas.clientHeight || 600) * 0.5;
+    const sx = (p1.x - p0.x) * hw;
+    const sy = -(p1.y - p0.y) * hh; // canvas Y goes down
+    const pxPerMeter = Math.hypot(sx, sy);
+
+    if (pxPerMeter < 2) {
+      const dist = camera.position.distanceTo(origin);
+      return (mouseDx - mouseDy) * dist * 0.002;
+    }
+    const ux = sx / pxPerMeter;
+    const uy = sy / pxPerMeter;
+    const dotPx = mouseDx * ux + mouseDy * uy;
+    // Scale 1:1 with projected pixels per meter, clamped against extreme grazing angles
+    return dotPx / Math.max(pxPerMeter, 28);
+  }
+
+  function getWorldAxisVector(axisChar, localSpace, obj) {
+    const T = window.THREE;
+    const v = new T.Vector3(
+      axisChar === 'x' ? 1 : 0,
+      axisChar === 'y' ? 1 : 0,
+      axisChar === 'z' ? 1 : 0
+    );
+    if (localSpace && obj) {
+      v.applyEuler(new T.Euler(
+        Utils.degToRad(obj.rotation[0]),
+        Utils.degToRad(obj.rotation[1]),
+        Utils.degToRad(obj.rotation[2])
+      )).normalize();
+    }
+    return v;
+  }
+
   function updateStatsHud() {
     const s = State.get();
-    let totalVerts = 0;
-    let totalTris = 0;
-    let totalFaces = 0;
-    let totalEdges = 0;
-    let visibleCount = 0;
+    let totalVerts = 0, totalTris = 0, totalFaces = 0, totalEdges = 0, visibleCount = 0;
 
     for (const id of s.objectOrder) {
       const obj = s.objects[id];
@@ -251,7 +348,7 @@
           totalVerts += vCount;
           totalTris += tCount;
           totalFaces += obj.data && obj.data.meshData ? obj.data.meshData.faces.length : tCount;
-          totalEdges += obj.data && obj.data.meshData ? Math.floor(tCount * 1.5) : Math.floor(tCount * 1.5);
+          totalEdges += Math.floor(tCount * 1.5);
         }
       }
     }
@@ -259,12 +356,17 @@
     const active = State.getActiveObject();
     const infoEl = document.getElementById('e3d-vp-textinfo');
     if (infoEl) {
-      const viewLabel = s.viewport.ortho ? 'Orthographic' : 'Perspective';
-      const activeName = active ? active.name : 'None';
-      const modeTag = modalTransform.active
-        ? ` | ${modalTransform.type.toUpperCase()} ${modalTransform.axisLock ? '[' + modalTransform.axisLock.toUpperCase() + ']' : ''} ${modalTransform.numericBuffer}`
-        : '';
-      infoEl.textContent = `(${s.timeline.currentFrame}) ${viewLabel} | ${s.mode} | ${activeName}${modeTag}`;
+      const isJa = I18n.getLang() === 'ja';
+      const viewLabel = s.viewport.ortho ? (isJa ? '平行投影' : 'Orthographic') : (isJa ? '透視投影' : 'Perspective');
+      const activeName = active ? active.name : (isJa ? 'なし' : 'None');
+      let modeTag = '';
+      if (modalTransform.active) {
+        const spaceTag = modalTransform.axisLock
+          ? `[${modalTransform.axisLock.toUpperCase()}${modalTransform.localSpace ? ' Local' : ''}]`
+          : '';
+        modeTag = ` | ${modalTransform.type.toUpperCase()} ${spaceTag} ${modalTransform.numericBuffer} (${isJa ? '左クリック確定 / 右クリック取消' : 'LMB Confirm / RMB Cancel'})`;
+      }
+      infoEl.textContent = `(${s.timeline.currentFrame}) ${viewLabel} | ${I18n.t('mode.' + s.mode)} | ${activeName}${modeTag}`;
     }
 
     const vpStats = document.getElementById('e3d-vp-stats');
@@ -299,16 +401,16 @@
     }
     if (!obj) return;
 
-    let threeObj = null;
-    if (E3D.Primitives && E3D.Primitives.createThreeObject) {
-      threeObj = E3D.Primitives.createThreeObject(obj);
-    }
+    const threeObj = E3D.Primitives && E3D.Primitives.createThreeObject
+      ? E3D.Primitives.createThreeObject(obj)
+      : null;
     if (!threeObj) return;
     threeObj.userData.e3dId = id;
     threeObj.traverse((child) => { child.userData.e3dId = id; });
     userRoot.add(threeObj);
     objectMap.set(id, threeObj);
     applyTransformToThree(id);
+    if (E3D.Shading) E3D.Shading.applySceneShading();
   }
 
   function syncAllObjects() {
@@ -327,109 +429,229 @@
     updateStatsHud();
   }
 
-  function startModalTransform(type) {
+  function startModalTransform(type, opts = {}) {
+    const s = State.get();
+    const active = State.getActiveObject();
+
+    // Edit Mode Mesh Operations (move / rotate / scale / extrude / inset / bevel)
+    if (s.mode === 'edit' && active && active.type === 'mesh' && active.data.meshData) {
+      const md = active.data.meshData;
+      if (type === 'move' || type === 'rotate' || type === 'scale') {
+        if (!md.selectedVerts || !md.selectedVerts.length) return;
+        State.pushUndo(`Edit ${type}`);
+      }
+      // Compute world pivot of selected vertices
+      const selVerts = md.selectedVerts || [];
+      let px = 0, py = 0, pz = 0;
+      if (selVerts.length) {
+        selVerts.forEach((vi) => {
+          const v = md.vertices[vi];
+          if (v) { px += v[0]; py += v[1]; pz += v[2]; }
+        });
+        px /= selVerts.length; py /= selVerts.length; pz /= selVerts.length;
+      }
+
+      const T = window.THREE;
+      const worldPivot = new T.Vector3(px, py, pz).applyMatrix4(new T.Matrix4().compose(
+        new T.Vector3(...active.location),
+        new T.Quaternion().setFromEuler(new T.Euler(
+          Utils.degToRad(active.rotation[0]),
+          Utils.degToRad(active.rotation[1]),
+          Utils.degToRad(active.rotation[2])
+        )),
+        new T.Vector3(...active.scale)
+      ));
+
+      modalTransform.active = true;
+      modalTransform.type = type;
+      modalTransform.contextMode = 'edit';
+      modalTransform.axisLock = null;
+      modalTransform.localSpace = s.orientation === 'local';
+      modalTransform.numericBuffer = '';
+      modalTransform.startX = orbit.lastX;
+      modalTransform.startY = orbit.lastY;
+      modalTransform.originWorld = [worldPivot.x, worldPivot.y, worldPivot.z];
+      modalTransform.extrudeNormal = opts.normal || [0, 0, 1];
+      modalTransform.editSnapshot = {
+        objId: active.id,
+        baseVerts: md.vertices.map((v) => [v[0], v[1], v[2]]),
+        selVerts: [...selVerts],
+        pivotLocal: [px, py, pz],
+        baseMeshData: opts.baseMeshData || null
+      };
+      updateAxisGuidesVisual();
+      updateStatsHud();
+      return;
+    }
+
+    // Object Mode Transform
     const selected = State.getSelectedObjects();
     if (!selected.length) return;
     State.pushUndo(`Transform ${type}`);
     modalTransform.active = true;
     modalTransform.type = type;
+    modalTransform.contextMode = 'object';
     modalTransform.axisLock = null;
-    modalTransform.localSpace = State.get().orientation === 'local';
+    modalTransform.localSpace = s.orientation === 'local';
     modalTransform.numericBuffer = '';
     modalTransform.startX = orbit.lastX;
     modalTransform.startY = orbit.lastY;
+    modalTransform.originWorld = active ? [...active.location] : [...selected[0].location];
     modalTransform.snapshots = selected.map((o) => ({
       id: o.id,
       loc: [...o.location],
       rot: [...o.rotation],
       scale: [...o.scale]
     }));
+    updateAxisGuidesVisual();
     updateStatsHud();
   }
 
-  function updateModalTransformFromMouse(clientX, clientY) {
+  function applyModalDelta(clientX, clientY, numericOverride = null) {
     if (!modalTransform.active) return;
-    if (modalTransform.numericBuffer) return; // numeric input overrides pointer delta
-    const dx = (clientX - modalTransform.startX) * 0.012;
-    const dy = (modalTransform.startY - clientY) * 0.012;
     const s = State.get();
+    const T = window.THREE;
+    const mdx = clientX - modalTransform.startX;
+    const mdy = clientY - modalTransform.startY;
+    const active = State.getActiveObject();
     const snapStep = s.snap.enabled && s.snap.target === 'increment' ? s.snap.gridStep : 0;
 
+    // 1. Edit Mode operations
+    if (modalTransform.contextMode === 'edit' && modalTransform.editSnapshot) {
+      const es = modalTransform.editSnapshot;
+      const obj = s.objects[es.objId];
+      if (!obj || !E3D.MeshEdit) return;
+
+      if (modalTransform.type === 'inset') {
+        const val = numericOverride !== null
+          ? numericOverride
+          : Utils.clamp(Math.hypot(mdx, mdy) * 0.004, 0.01, 0.92);
+        E3D.MeshEdit.applyInsetPreview(obj, es.baseMeshData, val);
+        return;
+      }
+      if (modalTransform.type === 'bevel') {
+        const val = numericOverride !== null
+          ? numericOverride
+          : Utils.clamp(Math.hypot(mdx, mdy) * 0.003, 0.01, 0.45);
+        E3D.MeshEdit.applyBevelPreview(obj, es.baseMeshData, val);
+        return;
+      }
+
+      if (modalTransform.type === 'extrude' && !modalTransform.axisLock) {
+        const normWorld = new T.Vector3(...modalTransform.extrudeNormal).applyEuler(new T.Euler(
+          Utils.degToRad(obj.rotation[0]),
+          Utils.degToRad(obj.rotation[1]),
+          Utils.degToRad(obj.rotation[2])
+        )).normalize();
+        const dist = numericOverride !== null
+          ? numericOverride
+          : projectMouseAlongWorldAxis(modalTransform.originWorld, normWorld, mdx, mdy);
+        const n = modalTransform.extrudeNormal;
+        E3D.MeshEdit.applyModalVertexTransform(obj, es, 'move', [n[0] * dist, n[1] * dist, n[2] * dist]);
+        return;
+      }
+
+      if (modalTransform.type === 'move' || modalTransform.type === 'extrude') {
+        let deltaWorld = new T.Vector3();
+        if (modalTransform.axisLock && modalTransform.axisLock.length === 1) {
+          const wAxis = getWorldAxisVector(modalTransform.axisLock, modalTransform.localSpace, obj);
+          const dist = numericOverride !== null
+            ? numericOverride
+            : projectMouseAlongWorldAxis(modalTransform.originWorld, wAxis, mdx, mdy);
+          deltaWorld = wAxis.clone().multiplyScalar(dist);
+        } else {
+          const right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+          const up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+          const scale = camera.position.distanceTo(new T.Vector3(...modalTransform.originWorld)) * 0.0016;
+          deltaWorld.addScaledVector(right, mdx * scale).addScaledVector(up, -mdy * scale);
+          if (modalTransform.axisLock === 'xy') deltaWorld.z = 0;
+          if (modalTransform.axisLock === 'xz') deltaWorld.y = 0;
+          if (modalTransform.axisLock === 'yz') deltaWorld.x = 0;
+        }
+        // Convert world delta into object local delta
+        const invRotScale = new T.Matrix4().compose(
+          new T.Vector3(0, 0, 0),
+          new T.Quaternion().setFromEuler(new T.Euler(
+            Utils.degToRad(obj.rotation[0]),
+            Utils.degToRad(obj.rotation[1]),
+            Utils.degToRad(obj.rotation[2])
+          )),
+          new T.Vector3(...obj.scale)
+        ).invert();
+        const localDelta = deltaWorld.applyMatrix4(invRotScale);
+        E3D.MeshEdit.applyModalVertexTransform(obj, es, 'move', [localDelta.x, localDelta.y, localDelta.z]);
+      } else if (modalTransform.type === 'rotate') {
+        const deg = numericOverride !== null ? numericOverride : (mdx - mdy) * 0.6;
+        E3D.MeshEdit.applyModalVertexTransform(obj, es, 'rotate', { axis: modalTransform.axisLock || 'z', deg });
+      } else if (modalTransform.type === 'scale') {
+        const fac = numericOverride !== null ? numericOverride : Math.max(0.02, 1 + (mdx - mdy) * 0.008);
+        E3D.MeshEdit.applyModalVertexTransform(obj, es, 'scale', { axis: modalTransform.axisLock, factor: fac });
+      }
+      return;
+    }
+
+    // 2. Object Mode operations
     for (const snap of modalTransform.snapshots) {
       const obj = s.objects[snap.id];
       if (!obj) continue;
+
       if (modalTransform.type === 'move') {
-        let vx = dx;
-        let vy = 0;
-        let vz = dy;
-        if (modalTransform.axisLock === 'x') { vx = dx; vy = 0; vz = 0; }
-        else if (modalTransform.axisLock === 'y') { vx = 0; vy = dx; vz = 0; }
-        else if (modalTransform.axisLock === 'z') { vx = 0; vy = 0; vz = dy; }
-        else {
-          // View-aligned horizontal & vertical
-          const right = new window.THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-          const up = new window.THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-          const delta = right.multiplyScalar(dx).add(up.multiplyScalar(dy));
-          vx = delta.x; vy = delta.y; vz = delta.z;
-          if (modalTransform.axisLock === 'xy') vz = 0;
-          if (modalTransform.axisLock === 'xz') vy = 0;
-          if (modalTransform.axisLock === 'yz') vx = 0;
+        let delta = new T.Vector3();
+        if (modalTransform.axisLock && modalTransform.axisLock.length === 1) {
+          const axisVec = getWorldAxisVector(modalTransform.axisLock, modalTransform.localSpace, obj);
+          const amt = numericOverride !== null
+            ? numericOverride
+            : projectMouseAlongWorldAxis(modalTransform.originWorld, axisVec, mdx, mdy);
+          delta = axisVec.clone().multiplyScalar(amt);
+        } else {
+          const right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+          const up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+          const factor = camera.position.distanceTo(new T.Vector3(...modalTransform.originWorld)) * 0.0016;
+          delta.addScaledVector(right, mdx * factor).addScaledVector(up, -mdy * factor);
+          if (modalTransform.axisLock === 'xy') delta.z = 0;
+          if (modalTransform.axisLock === 'xz') delta.y = 0;
+          if (modalTransform.axisLock === 'yz') delta.x = 0;
         }
-        const nx = snap.loc[0] + vx;
-        const ny = snap.loc[1] + vy;
-        const nz = snap.loc[2] + vz;
+        const nx = snap.loc[0] + delta.x;
+        const ny = snap.loc[1] + delta.y;
+        const nz = snap.loc[2] + delta.z;
         obj.location = [
           snapStep ? Math.round(nx / snapStep) * snapStep : nx,
           snapStep ? Math.round(ny / snapStep) * snapStep : ny,
           snapStep ? Math.round(nz / snapStep) * snapStep : nz
         ];
       } else if (modalTransform.type === 'rotate') {
-        const deg = (dx + dy) * 45;
-        const axis = modalTransform.axisLock || 'z';
+        const deg = numericOverride !== null ? numericOverride : (mdx - mdy) * 0.6;
+        const ax = modalTransform.axisLock || 'z';
         obj.rotation = [...snap.rot];
-        if (axis === 'x') obj.rotation[0] += deg;
-        if (axis === 'y') obj.rotation[1] += deg;
-        if (axis === 'z') obj.rotation[2] += deg;
+        if (ax === 'x') obj.rotation[0] += deg;
+        if (ax === 'y') obj.rotation[1] += deg;
+        if (ax === 'z') obj.rotation[2] += deg;
       } else if (modalTransform.type === 'scale') {
-        const factor = Math.max(0.01, 1 + dx + dy);
+        const fac = numericOverride !== null ? numericOverride : Math.max(0.01, 1 + (mdx - mdy) * 0.008);
         obj.scale = [...snap.scale];
-        if (!modalTransform.axisLock || modalTransform.axisLock === 'x') obj.scale[0] *= factor;
-        if (!modalTransform.axisLock || modalTransform.axisLock === 'y') obj.scale[1] *= factor;
-        if (!modalTransform.axisLock || modalTransform.axisLock === 'z') obj.scale[2] *= factor;
+        if (!modalTransform.axisLock || modalTransform.axisLock.includes('x')) obj.scale[0] *= fac;
+        if (!modalTransform.axisLock || modalTransform.axisLock.includes('y')) obj.scale[1] *= fac;
+        if (!modalTransform.axisLock || modalTransform.axisLock.includes('z')) obj.scale[2] *= fac;
       }
       applyTransformToThree(obj.id);
     }
-    Events.emit('object:changed', { ids: State.get().selectedIds, live: true });
+    if (active && modalTransform.type === 'move') {
+      modalTransform.originWorld = [...active.location];
+      updateAxisGuidesVisual();
+    }
+    Events.emit('object:changed', { ids: s.selectedIds, live: true });
     updateStatsHud();
   }
 
   function applyModalNumeric() {
-    if (!modalTransform.active || !modalTransform.numericBuffer) return;
-    const val = Utils.parseExpression(modalTransform.numericBuffer, 0);
-    const s = State.get();
-    for (const snap of modalTransform.snapshots) {
-      const obj = s.objects[snap.id];
-      if (!obj) continue;
-      const ax = modalTransform.axisLock || (modalTransform.type === 'rotate' ? 'z' : 'x');
-      if (modalTransform.type === 'move') {
-        obj.location = [...snap.loc];
-        if (ax === 'x') obj.location[0] += val;
-        if (ax === 'y') obj.location[1] += val;
-        if (ax === 'z') obj.location[2] += val;
-      } else if (modalTransform.type === 'rotate') {
-        obj.rotation = [...snap.rot];
-        if (ax === 'x') obj.rotation[0] += val;
-        if (ax === 'y') obj.rotation[1] += val;
-        if (ax === 'z') obj.rotation[2] += val;
-      } else if (modalTransform.type === 'scale') {
-        obj.scale = [...snap.scale];
-        if (!modalTransform.axisLock || ax === 'x') obj.scale[0] *= val;
-        if (!modalTransform.axisLock || ax === 'y') obj.scale[1] *= val;
-        if (!modalTransform.axisLock || ax === 'z') obj.scale[2] *= val;
-      }
-      applyTransformToThree(obj.id);
+    if (!modalTransform.active) return;
+    if (!modalTransform.numericBuffer) {
+      applyModalDelta(orbit.lastX, orbit.lastY, 0);
+      return;
     }
-    Events.emit('object:changed', { ids: State.get().selectedIds, live: true });
+    const val = Utils.parseExpression(modalTransform.numericBuffer, 0);
+    applyModalDelta(orbit.lastX, orbit.lastY, val);
     updateStatsHud();
   }
 
@@ -437,19 +659,18 @@
     if (!modalTransform.active) return;
     const s = State.get();
     if (cancel) {
-      for (const snap of modalTransform.snapshots) {
-        const obj = s.objects[snap.id];
-        if (!obj) continue;
-        obj.location = [...snap.loc];
-        obj.rotation = [...snap.rot];
-        obj.scale = [...snap.scale];
-        applyTransformToThree(obj.id);
-      }
       State.undo();
     } else {
-      Events.emit('object:changed', { ids: s.selectedIds });
+      if (modalTransform.contextMode === 'edit' && modalTransform.editSnapshot) {
+        Events.emit('object:rebuilt', { id: modalTransform.editSnapshot.objId });
+      } else {
+        Events.emit('object:changed', { ids: s.selectedIds });
+      }
+      State.setLastOperation({ title: `${modalTransform.type.toUpperCase()}`, params: { axis: modalTransform.axisLock || 'Free' } });
     }
     modalTransform.active = false;
+    modalTransform.editSnapshot = null;
+    updateAxisGuidesVisual();
     updateStatsHud();
   }
 
@@ -463,7 +684,6 @@
     const raycaster = new window.THREE.Raycaster();
     raycaster.setFromCamera(ndc, camera);
 
-    // Check transform gizmo first
     if (gizmoRoot && gizmoRoot.visible) {
       const gHits = raycaster.intersectObjects(gizmoRoot.children, true);
       if (gHits.length > 0 && gHits[0].object.userData.gizmoAxis) {
@@ -483,14 +703,11 @@
 
   function bindCanvasInput() {
     if (!canvas) return;
-
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     canvas.addEventListener('mousedown', (e) => {
       orbit.lastX = e.clientX;
       orbit.lastY = e.clientY;
-      orbit.downX = e.clientX;
-      orbit.downY = e.clientY;
 
       if (modalTransform.active) {
         if (e.button === 0) finishModalTransform(false);
@@ -498,14 +715,12 @@
         return;
       }
 
-      // Middle click or Alt+Left click -> Orbit / Pan
       if (e.button === 1 || (e.button === 0 && e.altKey)) {
         orbit.isDragging = true;
         orbit.dragMode = e.shiftKey ? 'pan' : 'orbit';
         return;
       }
 
-      // Shift+RightClick -> Place 3D Cursor
       if (e.button === 2 && e.shiftKey) {
         const hit = pickAtClientPos(e.clientX, e.clientY);
         const s = State.get();
@@ -514,24 +729,18 @@
         } else if (hit && hit.ray) {
           const plane = new window.THREE.Plane(new window.THREE.Vector3(0, 0, 1), 0);
           const pt = new window.THREE.Vector3();
-          if (hit.ray.intersectPlane(plane, pt)) {
-            s.cursor.location = [pt.x, pt.y, pt.z];
-          }
+          if (hit.ray.intersectPlane(plane, pt)) s.cursor.location = [pt.x, pt.y, pt.z];
         }
         if (cursorMesh) cursorMesh.position.set(s.cursor.location[0], s.cursor.location[1], s.cursor.location[2]);
         Events.emit('cursor:changed', s.cursor);
         return;
       }
 
-      // Right Click -> Context Menu
       if (e.button === 2 && !e.shiftKey) {
-        if (E3D.Controls && E3D.Controls.openContextMenu) {
-          E3D.Controls.openContextMenu(e.clientX, e.clientY);
-        }
+        E3D.Controls?.openContextMenu(e.clientX, e.clientY);
         return;
       }
 
-      // Left Click -> Gizmo or Object Pick
       if (e.button === 0) {
         const hit = pickAtClientPos(e.clientX, e.clientY);
         if (hit && hit.gizmoAxis) {
@@ -542,7 +751,9 @@
             orbit.dragMode = 'gizmo';
             gizmoDrag.axis = hit.gizmoAxis;
             gizmoDrag.mode = State.get().activeTool === 'rotate' ? 'rotate' : (State.get().activeTool === 'scale' ? 'scale' : 'move');
-            gizmoDrag.startMouse = { x: e.clientX, y: e.clientY };
+            gizmoDrag.startX = e.clientX;
+            gizmoDrag.startY = e.clientY;
+            gizmoDrag.originWorld = [...active.location];
             gizmoDrag.snapshots = State.getSelectedObjects().map((o) => ({
               id: o.id, loc: [...o.location], rot: [...o.rotation], scale: [...o.scale]
             }));
@@ -561,7 +772,7 @@
 
         if (hit && hit.objectId) {
           State.selectObject(hit.objectId, e.shiftKey);
-        } else if (!e.shiftKey) {
+        } else if (!e.shiftKey && State.get().mode === 'object') {
           State.setSelection([], null);
         }
       }
@@ -569,7 +780,7 @@
 
     window.addEventListener('mousemove', (e) => {
       if (modalTransform.active) {
-        updateModalTransformFromMouse(e.clientX, e.clientY);
+        if (!modalTransform.numericBuffer) applyModalDelta(e.clientX, e.clientY, null);
         orbit.lastX = e.clientX;
         orbit.lastY = e.clientY;
         return;
@@ -594,23 +805,30 @@
         orbit.target.z -= right.z * dx * factor - up.z * dy * factor;
         updateCameraTransform();
       } else if (orbit.dragMode === 'gizmo') {
-        const totalDx = (e.clientX - gizmoDrag.startMouse.x) * 0.015;
-        const totalDy = (gizmoDrag.startMouse.y - e.clientY) * 0.015;
-        const delta = totalDx + totalDy;
-        const axIdx = gizmoDrag.axis === 'x' ? 0 : (gizmoDrag.axis === 'y' ? 1 : 2);
         const s = State.get();
+        const active = State.getActiveObject();
+        const mdx = e.clientX - gizmoDrag.startX;
+        const mdy = e.clientY - gizmoDrag.startY;
+        const local = s.orientation === 'local';
+        const axisVec = getWorldAxisVector(gizmoDrag.axis, local, active);
+        const amt = projectMouseAlongWorldAxis(gizmoDrag.originWorld, axisVec, mdx, mdy);
+        const axIdx = gizmoDrag.axis === 'x' ? 0 : (gizmoDrag.axis === 'y' ? 1 : 2);
+
         for (const snap of gizmoDrag.snapshots) {
           const obj = s.objects[snap.id];
           if (!obj) continue;
           if (gizmoDrag.mode === 'move') {
-            obj.location = [...snap.loc];
-            obj.location[axIdx] += delta;
+            obj.location = [
+              snap.loc[0] + axisVec.x * amt,
+              snap.loc[1] + axisVec.y * amt,
+              snap.loc[2] + axisVec.z * amt
+            ];
           } else if (gizmoDrag.mode === 'rotate') {
             obj.rotation = [...snap.rot];
-            obj.rotation[axIdx] += delta * 45;
+            obj.rotation[axIdx] += (mdx - mdy) * 0.6;
           } else if (gizmoDrag.mode === 'scale') {
             obj.scale = [...snap.scale];
-            obj.scale[axIdx] = Math.max(0.01, snap.scale[axIdx] + delta * 0.5);
+            obj.scale[axIdx] = Math.max(0.01, snap.scale[axIdx] + amt);
           }
           applyTransformToThree(obj.id);
         }
@@ -628,22 +846,17 @@
 
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const factor = e.deltaY > 0 ? 1.1 : 0.9;
-      orbit.radius = Utils.clamp(orbit.radius * factor, 0.2, 500);
+      orbit.radius = Utils.clamp(orbit.radius * (e.deltaY > 0 ? 1.1 : 0.9), 0.2, 500);
       updateCameraTransform();
     }, { passive: false });
 
-    // Nav Gizmo Click
     const navCanvas = document.getElementById('e3d-nav-gizmo');
     if (navCanvas) {
       navCanvas.addEventListener('click', (e) => {
         const rect = navCanvas.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const pts = navCanvas._hitPoints || [];
-        let best = null;
-        let minDist = 14;
-        for (const p of pts) {
+        const x = e.clientX - rect.left, y = e.clientY - rect.top;
+        let best = null, minDist = 14;
+        for (const p of navCanvas._hitPoints || []) {
           const d = Math.hypot(p.px - x, p.py - y);
           if (d < minDist) { minDist = d; best = p; }
         }
@@ -669,20 +882,18 @@
       updateCameraTransform();
     }
 
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w > 0 && h > 0) {
       if (canvas.width !== w || canvas.height !== h) {
         renderer.setSize(w, h, false);
         updateCameraTransform();
       }
       updateGizmoPosition();
+      updateAxisGuidesVisual();
       const s = State.get();
       if (s.viewport.quadView) {
-        const hw = Math.floor(w / 2);
-        const hh = Math.floor(h / 2);
+        const hw = Math.floor(w / 2), hh = Math.floor(h / 2);
         renderer.setScissorTest(true);
-        // Bottom-Left: Persp, Top-Left: Top, Top-Right: Front, Bottom-Right: Right
         const quads = [
           { x: 0, y: 0, cam: perspCam },
           { x: 0, y: hh, theta: -Math.PI / 2, phi: 0.01 },
@@ -693,13 +904,8 @@
         quads.forEach((q) => {
           renderer.setViewport(q.x, q.y, hw, hh);
           renderer.setScissor(q.x, q.y, hw, hh);
-          if (q.cam) {
-            renderer.render(scene, q.cam);
-          } else {
-            orbit.theta = q.theta; orbit.phi = q.phi;
-            updateCameraTransform();
-            renderer.render(scene, orthoCam);
-          }
+          if (q.cam) renderer.render(scene, q.cam);
+          else { orbit.theta = q.theta; orbit.phi = q.phi; updateCameraTransform(); renderer.render(scene, orthoCam); }
         });
         orbit.theta = saved.theta; orbit.phi = saved.phi;
         updateCameraTransform();
@@ -715,10 +921,7 @@
   const Viewport3D = {
     init() {
       canvas = document.getElementById('e3d-canvas');
-      if (!hasThree() || !canvas) {
-        console.warn('[Viewport3D] Three.js not loaded yet or canvas missing.');
-        return;
-      }
+      if (!hasThree() || !canvas) return;
       const T = window.THREE;
       T.Object3D.DefaultUp.set(0, 0, 1);
 
@@ -732,8 +935,10 @@
       helperRoot = new T.Group();
       gizmoRoot = createTransformGizmo();
       cursorMesh = createCursorGizmo();
+      axisGuideGroup = createAxisGuides();
+      axisGuideGroup.visible = false;
 
-      scene.add(userRoot, helperRoot, gizmoRoot, cursorMesh);
+      scene.add(userRoot, helperRoot, gizmoRoot, cursorMesh, axisGuideGroup);
 
       perspCam = new T.PerspectiveCamera(40, 1.77, 0.1, 1000);
       orthoCam = new T.OrthographicCamera(-5, 5, 5, -5, -1000, 1000);
@@ -775,6 +980,7 @@
     startModalTransform,
     finishModalTransform,
     applyModalNumeric,
+    updateAxisGuidesVisual,
     updateStatsHud,
 
     setPresetView(viewName) {

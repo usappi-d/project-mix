@@ -4,18 +4,19 @@
   flex-direction: column;
   width: 100vw;
   height: 100vh;
-  background: var(--e3d-bg-base);
+  background: var(--bg-app);
 }
 
-/* Topbar */
+/* 1st Row: Top Menu Bar (28px, #323232, border-bottom #1a1a1a, padding 0 8px) */
+#menu-bar,
 .e3d-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 28px;
-  padding: 0 6px;
-  background: var(--e3d-bg-base);
-  border-bottom: 1px solid var(--e3d-border);
+  padding: 0 8px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   gap: 8px;
 }
@@ -28,78 +29,81 @@
   min-width: 0;
 }
 
-.e3d-brand {
+/* Brand Icon Only (24x24px, transparent, no border, padding 0) */
+.app-brand {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding-right: 6px;
-  border-right: 1px solid var(--e3d-border-inner);
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
   flex-shrink: 0;
 }
 
-.e3d-brand-logo {
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
-  background: transparent;
-  border: none;
-  display: block;
-}
-
-.e3d-brand-fallback {
-  display: none;
+.brand-badge {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  color: var(--e3d-text-bright);
+  width: 24px;
+  height: 24px;
+  padding: 0;
   background: transparent;
   border: none;
 }
 
-.e3d-brand-name {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--e3d-text-bright);
-  letter-spacing: 0.2px;
-  white-space: nowrap;
+.brand-logo-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  background: transparent;
+  border: none;
+}
+
+.brand-logo-fallback {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--text-primary);
 }
 
 .e3d-menubar {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .e3d-menu-trigger {
   height: 22px;
-  padding: 0 7px;
+  padding: 0 8px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--e3d-radius);
+  border-radius: 2px;
   cursor: pointer;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
   white-space: nowrap;
 }
 
 .e3d-menu-trigger:hover,
 .e3d-menu-trigger.is-open {
-  background: var(--e3d-bg-surface);
-  border-color: var(--e3d-border);
-  color: var(--e3d-text-bright);
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-control);
 }
 
 .e3d-workspace-tabs {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-left: 4px;
-  border-left: 1px solid var(--e3d-border-inner);
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-panel);
+  min-width: 0;
 }
 
 .e3d-workspace-tabs::-webkit-scrollbar {
@@ -108,26 +112,26 @@
 
 .e3d-ws-tab {
   height: 22px;
-  padding: 0 8px;
+  padding: 0 7px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--e3d-radius);
-  color: var(--e3d-text-muted);
+  border-radius: 2px;
+  color: var(--text-secondary);
   cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
 .e3d-ws-tab:hover {
-  color: var(--e3d-text);
-  background: var(--e3d-bg-header);
+  color: var(--text-primary);
+  background: var(--bg-surface-hover);
 }
 
 .e3d-ws-tab.is-active {
-  background: var(--e3d-bg-surface);
-  border-color: var(--e3d-border);
-  color: var(--e3d-text-bright);
+  background: var(--bg-surface-active);
+  border-color: var(--border-panel);
+  color: var(--text-primary);
 }
 
 .e3d-scene-selector {
@@ -136,15 +140,15 @@
   gap: 4px;
 }
 
-/* Tool Settings Bar */
+/* 2nd Row: Tool Options Bar (34px, #323232, border-bottom #1a1a1a, padding 0 10px) */
 .e3d-toolsettings {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
-  padding: 0 8px;
-  background: var(--e3d-bg-header);
-  border-bottom: 1px solid var(--e3d-border);
+  height: 34px;
+  padding: 0 10px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   gap: 10px;
 }
@@ -155,15 +159,66 @@
   gap: 6px;
 }
 
-/* Tiled Non-Overlapping Workspace */
+/* Main Workspace Container */
 .e3d-workspace {
   flex: 1 1 auto;
   display: flex;
   min-height: 0;
   min-width: 0;
-  background: var(--e3d-border);
+  background: var(--bg-app);
 }
 
+/* Left Tool Strip (46px, #323232, border-right #1a1a1a) */
+.e3d-toolbar {
+  width: 46px;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-subtle);
+  padding: 6px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+}
+
+.e3d-toolbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  align-items: center;
+}
+
+.e3d-tool-btn {
+  width: 34px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-control);
+  border-radius: 2px;
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 0;
+}
+
+.e3d-tool-btn .e3d-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.e3d-tool-btn:hover {
+  background: var(--bg-surface-hover);
+}
+
+.e3d-tool-btn.is-active {
+  background: var(--accent-blue);
+  border-color: var(--border-focus);
+  color: #ffffff;
+}
+
+/* Columns & Rows */
 .e3d-col {
   display: flex;
   flex-direction: column;
@@ -173,13 +228,17 @@
 
 .e3d-col-left {
   flex: 1 1 auto;
+  background: var(--bg-canvas-outer);
 }
 
+/* Right Panel Dock (340px, min 240px, max 520px, #323232) */
 .e3d-col-right {
-  width: 310px;
-  min-width: 220px;
-  max-width: 560px;
+  width: 340px;
+  min-width: 240px;
+  max-width: 520px;
   flex-shrink: 0;
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
 }
 
 .e3d-row-main {
@@ -189,9 +248,9 @@
   min-width: 0;
 }
 
-/* Splitters */
+/* Splitters (4px, #222222) */
 .e3d-splitter {
-  background: var(--e3d-border);
+  background: var(--bg-app);
   flex-shrink: 0;
   position: relative;
   z-index: 5;
@@ -199,7 +258,7 @@
 
 .e3d-splitter:hover,
 .e3d-splitter.is-dragging {
-  background: var(--e3d-accent);
+  background: var(--accent-blue);
 }
 
 .e3d-splitter-v {
@@ -212,51 +271,54 @@
   cursor: row-resize;
 }
 
-/* Area Base */
+/* Area Boxes */
 .e3d-area {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--e3d-bg-panel);
-  border: 1px solid var(--e3d-border);
+  background: var(--bg-canvas-outer);
   flex: 1 1 auto;
 }
 
 .e3d-area-bottom {
   flex: 0 0 185px;
   min-height: 80px;
+  background: var(--bg-surface);
 }
 
 .e3d-area-outliner {
   flex: 0 0 38%;
   min-height: 110px;
+  background: var(--bg-surface);
 }
 
 .e3d-area-properties {
   flex: 1 1 auto;
   min-height: 140px;
+  background: var(--bg-surface);
 }
 
 .e3d-area.is-maximized {
   position: fixed;
-  top: 56px;
+  top: 62px;
   left: 0;
   right: 0;
-  bottom: 22px;
+  bottom: 24px;
   z-index: 900;
   width: auto !important;
   height: auto !important;
 }
 
+/* Area Headers (26px, #2a2a2a, border-bottom #1a1a1a) */
 .e3d-area-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 26px;
-  padding: 0 6px;
-  background: var(--e3d-bg-header);
-  border-bottom: 1px solid var(--e3d-border);
+  padding: 0 8px;
+  background: var(--bg-surface-header);
+  border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
   gap: 6px;
 }
@@ -272,7 +334,7 @@
 .e3d-area-menus {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
 }
 
 .e3d-hdr-btn {
@@ -280,15 +342,16 @@
   padding: 0 6px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--e3d-radius);
+  border-radius: 2px;
   cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
 }
 
 .e3d-hdr-btn:hover {
-  background: var(--e3d-bg-surface);
-  border-color: var(--e3d-border);
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-control);
 }
 
 .e3d-area-body {
@@ -299,29 +362,32 @@
   overflow: hidden;
 }
 
+.e3d-viewport-wrap {
+  background: var(--bg-canvas-outer);
+}
+
 .e3d-canvas {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* 3D Viewport HUD Elements */
+/* Viewport HUD & Nav Gizmo */
 .e3d-vp-info {
   position: absolute;
   top: 8px;
-  left: 48px;
+  left: 10px;
   pointer-events: none;
-  font-size: 11px;
-  font-weight: 600;
-  color: #dcdcdc;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
   text-shadow: 0 1px 2px #000000;
   font-variant-numeric: tabular-nums;
   z-index: 4;
 }
 
 .e3d-vp-stats {
-  color: #b4b4b4;
-  font-size: 10.5px;
+  color: var(--text-secondary);
   margin-top: 2px;
 }
 
@@ -352,221 +418,40 @@
 }
 
 .e3d-nav-btn {
-  width: 44px;
-  height: 19px;
-  background: rgba(34, 34, 34, 0.85);
-  border: 1px solid var(--e3d-border);
-  border-radius: var(--e3d-radius);
-  font-size: 9.5px;
-  font-weight: 700;
+  width: 46px;
+  height: 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: 2px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
   cursor: pointer;
 }
 
 .e3d-nav-btn:hover {
-  background: var(--e3d-accent);
-  color: var(--e3d-text-bright);
+  background: var(--bg-surface-hover);
 }
 
-/* Floating Left Toolbar [T] */
-.e3d-toolbar {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 8;
-  background: rgba(34, 34, 34, 0.92);
-  border: 1px solid var(--e3d-border);
-  border-radius: var(--e3d-radius);
-  padding: 3px;
-}
-
-.e3d-toolbar-list {
+.e3d-playback-controls {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 2px;
 }
 
-.e3d-tool-btn {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--e3d-bg-surface);
-  border: 1px solid var(--e3d-border);
-  border-radius: var(--e3d-radius);
-  cursor: pointer;
-  padding: 0;
-}
-
-.e3d-tool-btn:hover {
-  background: var(--e3d-bg-hover);
-}
-
-.e3d-tool-btn.is-active {
-  background: var(--e3d-accent);
-  color: var(--e3d-text-bright);
-}
-
-/* Floating Right Sidebar [N] */
-.e3d-sidebar {
-  position: absolute;
-  top: 120px;
-  right: 8px;
-  width: 248px;
-  max-height: calc(100% - 132px);
-  display: flex;
-  flex-direction: column;
-  background: rgba(34, 34, 34, 0.95);
-  border: 1px solid var(--e3d-border);
-  border-radius: var(--e3d-radius);
-  z-index: 8;
-}
-
-.e3d-sidebar.is-collapsed {
-  display: none;
-}
-
-.e3d-sidebar-tabs {
-  display: flex;
-  background: var(--e3d-bg-header);
-  border-bottom: 1px solid var(--e3d-border);
-}
-
-.e3d-sb-tab {
-  flex: 1;
-  height: 22px;
-  background: transparent;
-  border: none;
-  border-right: 1px solid var(--e3d-border);
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--e3d-text-muted);
-}
-
-.e3d-sb-tab.is-active {
-  background: var(--e3d-bg-panel);
-  color: var(--e3d-text-bright);
-  border-bottom: 2px solid var(--e3d-accent);
-}
-
-.e3d-sidebar-content {
-  overflow-y: auto;
-  padding: 6px;
-}
-
-/* Adjust Last Operation [F9] */
-.e3d-last-op {
-  position: absolute;
-  bottom: 10px;
-  left: 48px;
-  width: 230px;
-  background: rgba(34, 34, 34, 0.95);
-  border: 1px solid var(--e3d-border);
-  border-radius: var(--e3d-radius);
-  z-index: 9;
-}
-
-.e3d-last-op-header {
-  padding: 4px 8px;
-  background: var(--e3d-bg-header);
-  border-bottom: 1px solid var(--e3d-border);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.e3d-last-op-body {
-  padding: 6px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-/* Properties Layout */
-.e3d-props-shell {
-  display: flex;
-  flex-direction: row;
-}
-
-.e3d-props-tabs {
-  width: 30px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--e3d-bg-base);
-  border-right: 1px solid var(--e3d-border);
-  padding: 3px 2px;
-  gap: 2px;
-}
-
-.e3d-prop-tab-btn {
-  width: 25px;
-  height: 25px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--e3d-radius);
-  cursor: pointer;
-  color: var(--e3d-text-muted);
-  padding: 0;
-}
-
-.e3d-prop-tab-btn:hover {
-  background: var(--e3d-bg-surface);
-  color: var(--e3d-text);
-}
-
-.e3d-prop-tab-btn.is-active {
-  background: var(--e3d-bg-panel);
-  border-color: var(--e3d-border);
-  border-left: 2px solid var(--e3d-accent);
-  color: var(--e3d-text-bright);
-}
-
-.e3d-props-content {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* Outliner Rows */
-.e3d-outliner-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 21px;
-  padding: 0 6px;
-  border-bottom: 1px solid rgba(20, 20, 20, 0.45);
-  cursor: pointer;
-  font-size: 11.5px;
-}
-
-.e3d-outliner-row:hover {
-  background: var(--e3d-bg-header);
-}
-
-.e3d-outliner-row.is-selected {
-  background: rgba(53, 116, 184, 0.32);
-}
-
-.e3d-outliner-row.is-active {
-  background: rgba(53, 116, 184, 0.52);
-  color: var(--e3d-text-bright);
-}
-
-/* Status Bar */
+/* Bottom Status Bar (24px, #323232, border-top #1a1a1a, 11px, #b8b8b8) */
+#status-bar,
 .e3d-statusbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 22px;
-  padding: 0 8px;
-  background: var(--e3d-bg-base);
-  border-top: 1px solid var(--e3d-border);
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--e3d-text-muted);
+  height: 24px;
+  padding: 0 10px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
@@ -581,12 +466,11 @@
 
 .e3d-status-pill {
   padding: 1px 6px;
-  background: var(--e3d-bg-header);
-  border: 1px solid var(--e3d-border);
-  border-radius: var(--e3d-radius);
+  background: var(--bg-surface-header);
+  border: 1px solid var(--border-panel);
+  border-radius: 2px;
 }
 
-/* Modal & Overlay Layers */
 .e3d-overlay-layer {
   position: fixed;
   inset: 0;
@@ -596,63 +480,4 @@
 
 .e3d-overlay-layer > * {
   pointer-events: auto;
-}
-
-.e3d-modal-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 5000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.e3d-modal-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.62);
-}
-
-.e3d-modal-dialog {
-  position: relative;
-  width: 560px;
-  max-width: 92vw;
-  max-height: 84vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--e3d-bg-panel);
-  border: 1px solid var(--e3d-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
-  border-radius: var(--e3d-radius);
-}
-
-.e3d-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px;
-  background: var(--e3d-bg-header);
-  border-bottom: 1px solid var(--e3d-border);
-}
-
-.e3d-modal-title {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--e3d-text-bright);
-}
-
-.e3d-modal-body {
-  padding: 12px;
-  flex: 1 1 auto;
-}
-
-.e3d-modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  padding: 8px 10px;
-  background: var(--e3d-bg-header);
-  border-top: 1px solid var(--e3d-border);
 }
