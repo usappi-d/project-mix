@@ -31,12 +31,11 @@
     lastY: 0
   };
 
-  // Modal Transform for Object Mode AND Edit Mode (move/rotate/scale/extrude/inset/bevel)
   const modalTransform = {
     active: false,
-    type: null, // 'move'|'rotate'|'scale'|'extrude'|'inset'|'bevel'
-    contextMode: 'object', // 'object'|'edit'
-    axisLock: null, // null|'x'|'y'|'z'|'xy'|'yz'|'xz'
+    type: null,
+    contextMode: 'object',
+    axisLock: null,
     localSpace: false,
     numericBuffer: '',
     startX: 0,
@@ -44,7 +43,7 @@
     originWorld: [0, 0, 0],
     extrudeNormal: [0, 0, 1],
     snapshots: [],
-    editSnapshot: null // { objId, baseVerts, selVerts, pivotLocal, baseMeshData }
+    editSnapshot: null
   };
 
   const gizmoDrag = {
@@ -118,6 +117,7 @@
       const cyl = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 500, 6), mat);
       if (dir === 'x') cyl.rotation.z = Math.PI / 2;
       if (dir === 'z') cyl.rotation.x = Math.PI / 2;
+      cyl.raycast = () => {};
       holder.add(cyl);
       holder.visible = false;
       return holder;
@@ -172,16 +172,19 @@
       new T.RingGeometry(0.18, 0.21, 24),
       new T.MeshBasicMaterial({ color: 0xe84848, side: T.DoubleSide, depthTest: false })
     );
+    ring.raycast = () => {};
     group.add(ring);
     const pts = [
       new T.Vector3(-0.32, 0, 0), new T.Vector3(0.32, 0, 0),
       new T.Vector3(0, -0.32, 0), new T.Vector3(0, 0.32, 0),
       new T.Vector3(0, 0, -0.32), new T.Vector3(0, 0, 0.32)
     ];
-    group.add(new T.LineSegments(
+    const lines = new T.LineSegments(
       new T.BufferGeometry().setFromPoints(pts),
       new T.LineBasicMaterial({ color: 0xffffff, depthTest: false })
-    ));
+    );
+    lines.raycast = () => {};
+    group.add(lines);
     group.renderOrder = 999;
     return group;
   }
@@ -286,7 +289,6 @@
     }
   }
 
-  // Screen-space dot product projection so dragging along an axis NEVER moves backwards from any camera angle
   function projectMouseAlongWorldAxis(originArr, axisVec3, mouseDx, mouseDy) {
     if (!camera || !canvas || typeof window.THREE === 'undefined') return mouseDx * 0.01;
     const T = window.THREE;
@@ -298,7 +300,7 @@
     const hw = (canvas.clientWidth || 800) * 0.5;
     const hh = (canvas.clientHeight || 600) * 0.5;
     const sx = (p1.x - p0.x) * hw;
-    const sy = -(p1.y - p0.y) * hh; // canvas Y goes down
+    const sy = -(p1.y - p0.y) * hh;
     const pxPerMeter = Math.hypot(sx, sy);
 
     if (pxPerMeter < 2) {
@@ -308,7 +310,6 @@
     const ux = sx / pxPerMeter;
     const uy = sy / pxPerMeter;
     const dotPx = mouseDx * ux + mouseDy * uy;
-    // Scale 1:1 with projected pixels per meter, clamped against extreme grazing angles
     return dotPx / Math.max(pxPerMeter, 28);
   }
 
@@ -433,14 +434,12 @@
     const s = State.get();
     const active = State.getActiveObject();
 
-    // Edit Mode Mesh Operations (move / rotate / scale / extrude / inset / bevel)
     if (s.mode === 'edit' && active && active.type === 'mesh' && active.data.meshData) {
       const md = active.data.meshData;
       if (type === 'move' || type === 'rotate' || type === 'scale') {
         if (!md.selectedVerts || !md.selectedVerts.length) return;
         State.pushUndo(`Edit ${type}`);
       }
-      // Compute world pivot of selected vertices
       const selVerts = md.selectedVerts || [];
       let px = 0, py = 0, pz = 0;
       if (selVerts.length) {
@@ -484,7 +483,6 @@
       return;
     }
 
-    // Object Mode Transform
     const selected = State.getSelectedObjects();
     if (!selected.length) return;
     State.pushUndo(`Transform ${type}`);
@@ -516,7 +514,6 @@
     const active = State.getActiveObject();
     const snapStep = s.snap.enabled && s.snap.target === 'increment' ? s.snap.gridStep : 0;
 
-    // 1. Edit Mode operations
     if (modalTransform.contextMode === 'edit' && modalTransform.editSnapshot) {
       const es = modalTransform.editSnapshot;
       const obj = s.objects[es.objId];
@@ -568,7 +565,6 @@
           if (modalTransform.axisLock === 'xz') deltaWorld.y = 0;
           if (modalTransform.axisLock === 'yz') deltaWorld.x = 0;
         }
-        // Convert world delta into object local delta
         const invRotScale = new T.Matrix4().compose(
           new T.Vector3(0, 0, 0),
           new T.Quaternion().setFromEuler(new T.Euler(
@@ -590,7 +586,6 @@
       return;
     }
 
-    // 2. Object Mode operations
     for (const snap of modalTransform.snapshots) {
       const obj = s.objects[snap.id];
       if (!obj) continue;
@@ -682,6 +677,8 @@
       -((clientY - rect.top) / rect.height) * 2 + 1
     );
     const raycaster = new window.THREE.Raycaster();
+    raycaster.params.Line.threshold = 0.05;
+    raycaster.params.Points.threshold = 0.05;
     raycaster.setFromCamera(ndc, camera);
 
     if (gizmoRoot && gizmoRoot.visible) {
@@ -693,8 +690,9 @@
 
     const hits = raycaster.intersectObjects(userRoot.children, true);
     for (const h of hits) {
+      if (h.object.userData.isNonPickableOverlay) continue;
       const id = h.object.userData.e3dId;
-      if (id && State.get().objects[id] && State.get().objects[id].selectable) {
+      if (id && State.get().objects[id] && State.get().objects[id].selectable && State.get().objects[id].visible) {
         return { objectId: id, point: h.point };
       }
     }

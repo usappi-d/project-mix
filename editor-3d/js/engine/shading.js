@@ -10,9 +10,9 @@
   let gridHelper = null;
   let axesGroup = null;
   let studioLights = null;
+  let renderedAmbient = null;
 
   const textureCache = new Map();
-  const materialCache = new Map();
 
   function loadTextureFromAsset(assetId) {
     if (!assetId) return null;
@@ -33,33 +33,43 @@
     if (!helperRoot) return;
     helperRoot.clear();
 
-    // Blender Z-Up Floor Grid on XY Plane
-    gridHelper = new T.GridHelper(40, 40, 0x4a4a4a, 0x303030);
+    // Larger Z-Up Floor Grid (100m x 100m, 2m spacing)
+    gridHelper = new T.GridHelper(100, 50, 0x525252, 0x353535);
     gridHelper.rotation.x = Math.PI / 2;
+    gridHelper.raycast = () => {};
     helperRoot.add(gridHelper);
 
-    // X (Red) & Y (Green) Axes on Floor + Z (Blue) vertical
+    // X (Red), Y (Green), Z (Blue) Axes
     axesGroup = new T.Group();
     const makeLine = (p1, p2, col) => {
       const geo = new T.BufferGeometry().setFromPoints([new T.Vector3(...p1), new T.Vector3(...p2)]);
-      return new T.Line(geo, new T.LineBasicMaterial({ color: col }));
+      const line = new T.Line(geo, new T.LineBasicMaterial({ color: col }));
+      line.raycast = () => {};
+      return line;
     };
     axesGroup.add(
-      makeLine([-20, 0, 0.002], [20, 0, 0.002], 0xd94c4c),
-      makeLine([0, -20, 0.002], [0, 20, 0.002], 0x5ca642),
-      makeLine([0, 0, -20], [0, 0, 20], 0x4180d6)
+      makeLine([-50, 0, 0.002], [50, 0, 0.002], 0xd94c4c),
+      makeLine([0, -50, 0.002], [0, 50, 0.002], 0x5ca642),
+      makeLine([0, 0, -50], [0, 0, 50], 0x4180d6)
     );
     helperRoot.add(axesGroup);
 
-    // Studio Lighting (used in Solid / Material Preview)
+    // Soft Studio Lighting (Solid / Material Preview)
     studioLights = new T.Group();
-    const hemi = new T.HemisphereLight(0xeef4ff, 0x262626, 0.85);
-    const key = new T.DirectionalLight(0xffffff, 1.15);
+    const ambient = new T.AmbientLight(0xffffff, 0.35);
+    const hemi = new T.HemisphereLight(0xf4f7ff, 0x62666e, 1.0);
+    const key = new T.DirectionalLight(0xffffff, 0.82);
     key.position.set(6, -5, 8);
-    const rim = new T.DirectionalLight(0x88b4ff, 0.45);
-    rim.position.set(-6, 6, 4);
-    studioLights.add(hemi, key, rim);
+    const fill = new T.DirectionalLight(0xdbe4f0, 0.48);
+    fill.position.set(-6, -4, 3);
+    const rim = new T.DirectionalLight(0x9ec0f5, 0.32);
+    rim.position.set(-4, 7, 5);
+    studioLights.add(ambient, hemi, key, fill, rim);
     scene.add(studioLights);
+
+    // Soft GI Fill for Rendered mode so shadows are gentle rather than pitch black
+    renderedAmbient = new T.HemisphereLight(0xf0f4ff, 0x4b4e54, 0.52);
+    scene.add(renderedAmbient);
   }
 
   function createThreeMaterial(obj, shadingMode, xray, xrayAlpha, faceOrientation) {
@@ -67,7 +77,6 @@
     const matRec = State.getMaterial(obj.materialId);
 
     if (faceOrientation) {
-      // Front = Blue, Back = Red
       return [
         new T.MeshBasicMaterial({ color: 0x2959b8, side: T.FrontSide }),
         new T.MeshBasicMaterial({ color: 0xb82929, side: T.BackSide })
@@ -86,8 +95,8 @@
     if (shadingMode === 'solid') {
       return new T.MeshStandardMaterial({
         color: new T.Color(obj.displayColor || '#b8b8b8'),
-        roughness: 0.58,
-        metalness: 0.08,
+        roughness: 0.65,
+        metalness: 0.05,
         transparent: xray,
         opacity: xray ? xrayAlpha : 1.0,
         flatShading: !obj.shadeSmooth,
@@ -95,10 +104,9 @@
       });
     }
 
-    // Material Preview or Rendered (Principled BSDF mapping)
     const mapTex = loadTextureFromAsset(matRec.mapAssetId);
     const normTex = loadTextureFromAsset(matRec.normalAssetId);
-    const physMat = new T.MeshPhysicalMaterial({
+    return new T.MeshPhysicalMaterial({
       color: new T.Color(matRec.baseColor || '#cccccc'),
       metalness: matRec.metallic,
       roughness: matRec.roughness,
@@ -117,7 +125,6 @@
       flatShading: !obj.shadeSmooth,
       side: matRec.doubleSided ? T.DoubleSide : T.FrontSide
     });
-    return physMat;
   }
 
   function applyColorManagement() {
@@ -125,13 +132,9 @@
     const T = window.THREE;
     const r = State.get().render;
     const vt = r.viewTransform;
-    if (vt === 'AgX' || vt === 'Filmic') {
-      renderer.toneMapping = T.ACESFilmicToneMapping;
-    } else if (vt === 'Khronos PBR Neutral') {
-      renderer.toneMapping = T.ReinhardToneMapping;
-    } else {
-      renderer.toneMapping = T.NoToneMapping;
-    }
+    if (vt === 'AgX' || vt === 'Filmic') renderer.toneMapping = T.ACESFilmicToneMapping;
+    else if (vt === 'Khronos PBR Neutral') renderer.toneMapping = T.ReinhardToneMapping;
+    else renderer.toneMapping = T.NoToneMapping;
     renderer.toneMappingExposure = Math.pow(2, r.exposure || 0);
   }
 
@@ -149,7 +152,6 @@
 
     invalidateTextures() {
       textureCache.clear();
-      materialCache.clear();
     },
 
     applySceneShading() {
@@ -158,18 +160,16 @@
       const s = State.get();
       const vp = s.viewport;
 
-      // World background
       if (vp.shading === 'rendered' || vp.shading === 'material') {
-        scene.background = new T.Color(s.world.bgColor || '#2c2c2c');
+        scene.background = new T.Color(s.world.bgColor || '#262626');
       } else {
-        scene.background = new T.Color('#272727');
+        scene.background = new T.Color('#1e1e1e');
       }
 
       if (gridHelper) gridHelper.visible = vp.overlays && vp.showGrid;
       if (axesGroup) axesGroup.visible = vp.overlays && vp.showAxes;
-      if (studioLights) {
-        studioLights.visible = vp.shading === 'solid' || vp.shading === 'material';
-      }
+      if (studioLights) studioLights.visible = vp.shading === 'solid' || vp.shading === 'material';
+      if (renderedAmbient) renderedAmbient.visible = vp.shading === 'rendered';
 
       applyColorManagement();
 
@@ -182,11 +182,7 @@
           threeObj.traverse((child) => {
             if (child.isMesh && !child.userData.isOverlay) {
               const newMat = createThreeMaterial(obj, vp.shading, vp.xray, vp.xrayAlpha, vp.faceOrientation);
-              if (Array.isArray(newMat)) {
-                child.material = newMat[0];
-              } else {
-                child.material = newMat;
-              }
+              child.material = Array.isArray(newMat) ? newMat[0] : newMat;
               child.castShadow = vp.shading === 'rendered';
               child.receiveShadow = vp.shading === 'rendered';
             }
@@ -196,9 +192,7 @@
           });
         } else if (obj.type === 'light') {
           const light = threeObj.getObjectByProperty('isLight', true);
-          if (light) {
-            light.visible = vp.shading === 'rendered' || vp.shading === 'material';
-          }
+          if (light) light.visible = vp.shading === 'rendered' || vp.shading === 'material';
         }
       }
       Shading.updateSelectionVisuals();

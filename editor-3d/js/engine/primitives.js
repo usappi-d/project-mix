@@ -4,10 +4,13 @@
 
   const { Events, State, Utils } = E3D;
 
-  // Build editable MeshData { vertices: [[x,y,z]...], faces: [[i0,i1,i2...]], uvs: [[u,v]...] }
   function buildEditableMeshData(primitive, params = {}) {
     if (typeof window.THREE === 'undefined') {
-      return { vertices: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]], faces: [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]], selectedVerts: [], selectedEdges: [], selectedFaces: [] };
+      return {
+        vertices: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+        faces: [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],
+        uvs: [], selectedVerts: [], selectedEdges: [], selectedFaces: []
+      };
     }
     const T = window.THREE;
     let geo = null;
@@ -43,11 +46,9 @@
       case 'grid':
         geo = new T.PlaneGeometry(size, size, params.xSub || 8, params.ySub || 8);
         break;
-      case 'monkey': {
-        // Stylized low-poly Suzanne proxy (head + 2 ears) merged
+      case 'monkey':
         geo = new T.DodecahedronGeometry(0.85, 1);
         break;
-      }
       case 'cube':
       default: {
         const s = size / 2;
@@ -61,19 +62,14 @@
             [0, 1, 5, 4], [1, 2, 6, 5],
             [2, 3, 7, 6], [3, 0, 4, 7]
           ],
-          uvs: [],
-          selectedVerts: [],
-          selectedEdges: [],
-          selectedFaces: []
+          uvs: [], selectedVerts: [], selectedEdges: [], selectedFaces: []
         };
       }
     }
 
-    // Extract vertices & indexed triangles from Three.js BufferGeometry
     const pos = geo.attributes.position;
     const uvAttr = geo.attributes.uv;
-    const vertices = [];
-    const uvs = [];
+    const vertices = [], uvs = [];
     for (let i = 0; i < pos.count; i += 1) {
       vertices.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
       if (uvAttr) uvs.push([uvAttr.getX(i), uvAttr.getY(i)]);
@@ -81,30 +77,23 @@
     const faces = [];
     if (geo.index) {
       const idx = geo.index;
-      for (let i = 0; i < idx.count; i += 3) {
-        faces.push([idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]);
-      }
+      for (let i = 0; i < idx.count; i += 3) faces.push([idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]);
     } else {
-      for (let i = 0; i < pos.count; i += 3) {
-        faces.push([i, i + 1, i + 2]);
-      }
+      for (let i = 0; i < pos.count; i += 3) faces.push([i, i + 1, i + 2]);
     }
     geo.dispose();
     return { vertices, faces, uvs, selectedVerts: [], selectedEdges: [], selectedFaces: [] };
   }
 
-  // Compile editable MeshData (supporting quads/ngons) into Three.js BufferGeometry
   function compileMeshDataToBufferGeometry(meshData) {
     const T = window.THREE;
-    const positions = [];
-    const uvs = [];
+    const positions = [], uvs = [];
     const verts = meshData.vertices || [];
     const faces = meshData.faces || [];
     const srcUvs = meshData.uvs || [];
 
     for (const face of faces) {
       if (face.length < 3) continue;
-      // Fan triangulation for quads and N-gons
       for (let i = 1; i < face.length - 1; i += 1) {
         const tri = [face[0], face[i], face[i + 1]];
         for (const vi of tri) {
@@ -125,6 +114,11 @@
     return geo;
   }
 
+  function disableRaycast(obj3d) {
+    obj3d.userData.isNonPickableOverlay = true;
+    obj3d.raycast = () => {};
+  }
+
   function createThreeObject(obj) {
     const T = window.THREE;
     const group = new T.Group();
@@ -133,7 +127,6 @@
       if (!obj.data.meshData) {
         obj.data.meshData = buildEditableMeshData(obj.primitive || 'cube', obj.data);
       }
-      // Apply Non-Destructive Modifier Stack if available
       let evaluated = obj.data.meshData;
       if (E3D.Modifiers && obj.modifiers && obj.modifiers.length > 0) {
         evaluated = E3D.Modifiers.evaluateStack(evaluated, obj.modifiers, obj);
@@ -142,40 +135,44 @@
       const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ color: 0xb8b8b8 }));
       group.add(mesh);
 
-      // Wireframe Overlay
       const wireGeo = new T.WireframeGeometry(geo);
       const wire = new T.LineSegments(wireGeo, new T.LineBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.45 }));
       wire.userData.isWireOverlay = true;
       wire.userData.isOverlay = true;
       wire.visible = false;
+      disableRaycast(wire);
       group.add(wire);
 
-      // Selection Outline Box
       if (geo.boundingBox) {
         const box = new T.Box3Helper(geo.boundingBox, 0xe87d0d);
         box.userData.isOutlineBox = true;
         box.userData.isOverlay = true;
         box.visible = false;
+        disableRaycast(box);
         group.add(box);
       }
     } else if (obj.type === 'light') {
       const d = obj.data || {};
       const col = new T.Color(d.color || '#ffffff');
-      const intensity = (d.power || 1000) / 350;
+      const intensity = (d.power || 1000) / 380;
       let light = null;
       if (d.lightType === 'sun') {
         light = new T.DirectionalLight(col, intensity);
       } else if (d.lightType === 'spot') {
-        light = new T.SpotLight(col, intensity, 40, Utils.degToRad(d.spotSize || 45), d.spotBlend || 0.2);
+        light = new T.SpotLight(col, intensity, 40, Utils.degToRad(d.spotSize || 45), d.spotBlend || 0.25);
       } else {
         light = new T.PointLight(col, intensity, 40);
       }
       light.castShadow = d.castShadow !== false;
+      if (light.shadow) {
+        light.shadow.radius = 4;
+        light.shadow.bias = -0.0005;
+        light.shadow.mapSize.set(1024, 1024);
+      }
       group.add(light);
 
-      // Light Helper Icon
       const bulb = new T.Mesh(
-        new T.OctahedronGeometry(0.22, 0),
+        new T.OctahedronGeometry(0.24, 0),
         new T.MeshBasicMaterial({ color: 0xffdd66, wireframe: true })
       );
       bulb.userData.isOverlay = true;
@@ -199,7 +196,6 @@
       const mesh = new T.Mesh(tubeGeo, new T.MeshStandardMaterial({ color: 0x8cc8ff }));
       group.add(mesh);
     } else if (obj.type === 'text') {
-      // Lightweight plane text canvas proxy
       const c = document.createElement('canvas');
       c.width = 512; c.height = 128;
       const ctx = c.getContext('2d');
@@ -216,7 +212,6 @@
       group.add(mesh);
     }
 
-    // Origin Dot
     const dot = new T.Mesh(
       new T.SphereGeometry(0.05, 8, 8),
       new T.MeshBasicMaterial({ color: 0xffb833, depthTest: false })
@@ -224,6 +219,7 @@
     dot.userData.isOriginDot = true;
     dot.userData.isOverlay = true;
     dot.visible = false;
+    disableRaycast(dot);
     group.add(dot);
 
     return group;
@@ -307,9 +303,7 @@
         clone.id = Utils.uid('obj');
         clone.name = State.uniqueName(src.name);
         clone.location[0] += 0.5;
-        if (linked && src.type === 'mesh') {
-          clone.data = src.data; // shared meshData reference
-        }
+        if (linked && src.type === 'mesh') clone.data = src.data;
         s.objects[clone.id] = clone;
         s.objectOrder.push(clone.id);
         newIds.push(clone.id);
@@ -322,9 +316,7 @@
       const s = State.get();
       if (!s.selectedIds.length) return;
       State.pushUndo('Delete Selected');
-      for (const id of s.selectedIds) {
-        delete s.objects[id];
-      }
+      for (const id of s.selectedIds) delete s.objects[id];
       s.objectOrder = s.objectOrder.filter((id) => Boolean(s.objects[id]));
       State.setSelection([], null);
       Events.emit('scene:changed');
@@ -425,12 +417,8 @@
         const dx = m.location[0] - active.location[0];
         const dy = m.location[1] - active.location[1];
         const dz = m.location[2] - active.location[2];
-        for (const v of m.data.meshData.vertices) {
-          targetMd.vertices.push([v[0] + dx, v[1] + dy, v[2] + dz]);
-        }
-        for (const f of m.data.meshData.faces) {
-          targetMd.faces.push(f.map((idx) => idx + offset));
-        }
+        for (const v of m.data.meshData.vertices) targetMd.vertices.push([v[0] + dx, v[1] + dy, v[2] + dz]);
+        for (const f of m.data.meshData.faces) targetMd.faces.push(f.map((idx) => idx + offset));
         delete s.objects[m.id];
       }
       s.objectOrder = s.objectOrder.filter((id) => Boolean(s.objects[id]));
