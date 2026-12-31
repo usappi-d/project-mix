@@ -28,11 +28,7 @@
       g = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
       b = 255;
     }
-    return [
-      Utils.clamp(r / 255, 0, 1),
-      Utils.clamp(g / 255, 0, 1),
-      Utils.clamp(b / 255, 0, 1)
-    ];
+    return [Utils.clamp(r / 255, 0, 1), Utils.clamp(g / 255, 0, 1), Utils.clamp(b / 255, 0, 1)];
   }
 
   function loadTextureFromAsset(assetId) {
@@ -41,9 +37,7 @@
     const asset = E3D.Persistence && E3D.Persistence.getAssetById(assetId);
     if (!asset || !asset.dataUrl || typeof window.THREE === 'undefined') return null;
     const loader = new window.THREE.TextureLoader();
-    const tex = loader.load(asset.dataUrl, () => {
-      Events.emit('viewport:renderOnce');
-    });
+    const tex = loader.load(asset.dataUrl, () => { Events.emit('viewport:renderOnce'); });
     tex.colorSpace = window.THREE.SRGBColorSpace || undefined;
     textureCache.set(assetId, tex);
     return tex;
@@ -102,22 +96,16 @@
 
     if (shadingMode === 'wireframe') {
       return new T.MeshBasicMaterial({
-        color: 0xd0d0d0,
-        wireframe: true,
-        transparent: xray,
-        opacity: xray ? xrayAlpha : 1.0
+        color: 0xd0d0d0, wireframe: true, transparent: xray, opacity: xray ? xrayAlpha : 1.0
       });
     }
 
     if (shadingMode === 'solid') {
       return new T.MeshStandardMaterial({
         color: new T.Color(obj.displayColor || '#b8b8b8'),
-        roughness: 0.65,
-        metalness: 0.05,
-        transparent: xray,
-        opacity: xray ? xrayAlpha : 1.0,
-        flatShading: !obj.shadeSmooth,
-        side: T.DoubleSide
+        roughness: 0.65, metalness: 0.05,
+        transparent: xray, opacity: xray ? xrayAlpha : 1.0,
+        flatShading: !obj.shadeSmooth, side: T.DoubleSide
       });
     }
 
@@ -127,17 +115,12 @@
     const effectiveAlpha = isThinWall ? Math.min(matRec.alpha, 0.85) : matRec.alpha;
     return new T.MeshPhysicalMaterial({
       color: new T.Color(matRec.baseColor || '#cccccc'),
-      metalness: matRec.metallic,
-      roughness: matRec.roughness,
-      ior: matRec.ior || 1.45,
-      transmission: matRec.transmission || 0,
-      clearcoat: matRec.coatWeight || 0,
-      clearcoatRoughness: matRec.coatRoughness || 0.03,
+      metalness: matRec.metallic, roughness: matRec.roughness,
+      ior: matRec.ior || 1.45, transmission: matRec.transmission || 0,
+      clearcoat: matRec.coatWeight || 0, clearcoatRoughness: matRec.coatRoughness || 0.03,
       sheen: matRec.sheenWeight || 0,
-      emissive: new T.Color(matRec.emissionColor || '#000000'),
-      emissiveIntensity: matRec.emissionStrength || 0,
-      map: mapTex || null,
-      normalMap: normTex || null,
+      emissive: new T.Color(matRec.emissionColor || '#000000'), emissiveIntensity: matRec.emissionStrength || 0,
+      map: mapTex || null, normalMap: normTex || null,
       wireframe: Boolean(matRec.wireframe),
       transparent: xray || effectiveAlpha < 1.0,
       opacity: xray ? Math.min(xrayAlpha, effectiveAlpha) : effectiveAlpha,
@@ -149,24 +132,17 @@
   function applyColorManagement() {
     if (!renderer || typeof window.THREE === 'undefined') return;
     const T = window.THREE;
-    const r = State.get().render;
-    const vt = r.viewTransform;
-    if (vt === 'AgX' || vt === 'Filmic' || vt === 'ACES 2.0' || vt === 'ACES 1.3') {
-      renderer.toneMapping = T.ACESFilmicToneMapping;
-    } else if (vt === 'Khronos PBR Neutral') {
-      renderer.toneMapping = T.ReinhardToneMapping;
-    } else {
-      renderer.toneMapping = T.NoToneMapping;
-    }
+    const r = State.get().render, vt = r.viewTransform;
+    if (vt === 'AgX' || vt === 'Filmic' || vt === 'ACES 2.0' || vt === 'ACES 1.3') renderer.toneMapping = T.ACESFilmicToneMapping;
+    else if (vt === 'Khronos PBR Neutral') renderer.toneMapping = T.ReinhardToneMapping;
+    else renderer.toneMapping = T.NoToneMapping;
     const wsBoost = r.workingSpace === 'ACEScg' ? 1.08 : 1.0;
     renderer.toneMappingExposure = Math.pow(2, r.exposure || 0) * wsBoost;
   }
 
   const Shading = {
     init(sc, rnd, hRoot) {
-      scene = sc;
-      renderer = rnd;
-      helperRoot = hRoot;
+      scene = sc; renderer = rnd; helperRoot = hRoot;
       buildHelpers();
       Events.on('material:changed', () => Shading.applySceneShading());
       Events.on('world:changed', () => Shading.applySceneShading());
@@ -174,9 +150,7 @@
       Shading.applySceneShading();
     },
 
-    invalidateTextures() {
-      textureCache.clear();
-    },
+    invalidateTextures() { textureCache.clear(); },
 
     setAxesTempHidden(hidden) {
       axesTempHidden = Boolean(hidden);
@@ -188,20 +162,14 @@
 
     applySceneShading() {
       if (!scene || !E3D.Viewport3D) return;
-      const T = window.THREE;
-      const s = State.get();
-      const vp = s.viewport;
+      const T = window.THREE, s = State.get(), vp = s.viewport;
 
       const rawHex = (s.world && s.world.bgColor) || '#2c2c2c';
       const str = Utils.clamp(s.world && s.world.bgStrength !== undefined ? s.world.bgStrength : 1.0, 0, 10);
       const worldCol = new T.Color(rawHex);
       const isDefaultWorld = rawHex.toLowerCase() === '#2c2c2c' && Math.abs(str - 1.0) < 0.001;
 
-      if (isDefaultWorld) {
-        scene.background = new T.Color('#272727');
-      } else {
-        scene.background = worldCol.clone().multiplyScalar(Math.min(str, 2.5));
-      }
+      scene.background = isDefaultWorld ? new T.Color('#272727') : worldCol.clone().multiplyScalar(Math.min(str, 2.5));
 
       if (studioHemi) {
         studioHemi.color.copy(isDefaultWorld ? new T.Color(0xf4f7ff) : worldCol.clone().lerp(new T.Color(0xffffff), 0.55));
@@ -233,7 +201,8 @@
               child.receiveShadow = vp.shading === 'rendered';
             }
             if (child.userData.isWireOverlay) {
-              child.visible = vp.overlays && (vp.showWireframe || s.mode === 'edit');
+              // Only show triangulated wire overlay when explicitly enabled (Edit Mode draws clean quad edges itself)
+              child.visible = vp.overlays && vp.showWireframe;
             }
           });
         } else if (obj.type === 'light') {
@@ -256,16 +225,14 @@
 
     updateSelectionVisuals() {
       if (!E3D.Viewport3D) return;
-      const s = State.get();
-      const objMap = E3D.Viewport3D.getObjectMap();
+      const s = State.get(), objMap = E3D.Viewport3D.getObjectMap();
       for (const [id, threeObj] of objMap.entries()) {
-        const isActive = id === s.activeId;
-        const isSelected = s.selectedIds.includes(id);
+        const isActive = id === s.activeId, isSelected = s.selectedIds.includes(id);
         threeObj.traverse((child) => {
-          if (child.userData.isOutlineBox) {
-            child.visible = s.viewport.overlays && isSelected;
-            if (child.material) {
-              child.material.color.setHex(isActive ? 0xffb833 : 0xe87d0d);
+          if (child.userData.isOutlineMesh) {
+            child.visible = s.viewport.overlays && isSelected && s.mode !== 'edit';
+            if (child.material && child.material.uniforms && child.material.uniforms.uColor) {
+              child.material.uniforms.uColor.value.setHex(isActive ? 0xffb833 : 0xe87d0d);
             }
           }
           if (child.userData.isOriginDot) {

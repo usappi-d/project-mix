@@ -1,10 +1,10 @@
 /* editor-3d/css/panels.css */
 
-/* Panel Tabs Bar (height: 26px, #222222, border-bottom: 1px solid #1a1a1a) */
+/* Panel Tabs Bar (height 26px, #222222, border-bottom #1a1a1a) */
 .e3d-props-shell {
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
 }
 
 .panel-tabs,
@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  background: var(--bg-app);
+  background-color: var(--bg-app);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 4px;
   gap: 2px;
@@ -34,39 +34,39 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background-color: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
   cursor: pointer;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  color: #b8b8b8;
 }
 
 .e3d-prop-tab-btn:hover {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+  background-color: #484848;
+  border-color: #525252;
+  color: #e2e2e2;
 }
 
 .e3d-prop-tab-btn.is-active {
-  background: var(--bg-surface);
-  border-color: var(--border-panel);
-  border-bottom: 2px solid var(--accent-blue);
-  color: var(--text-primary);
+  background-color: #323232;
+  border-color: #424242;
+  border-bottom: 2px solid #3574b8;
+  color: #ffffff;
 }
 
 .e3d-props-content {
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
 }
 
-/* Collapsible Property Panels */
+/* Collapsible Panel Sections */
 .e3d-panel-box {
   border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
 }
 
 .e3d-panel-head {
@@ -75,17 +75,16 @@
   justify-content: space-between;
   height: 24px;
   padding: 0 8px;
-  background: var(--bg-surface-header);
+  background-color: var(--bg-surface-header);
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
   cursor: pointer;
 }
 
 .e3d-panel-head:hover {
-  background: var(--bg-surface-elevated);
+  background-color: var(--bg-surface-elevated);
 }
 
 .e3d-panel-body {
@@ -97,7 +96,7 @@
 
 .e3d-prop-row {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 94px 1fr;
   align-items: center;
   gap: 6px;
 }
@@ -106,7 +105,6 @@
   color: var(--text-secondary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
   text-align: right;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -122,8 +120,7 @@
 .e3d-vec3-cell {
   display: flex;
   align-items: center;
-  height: 22px;
-  background: var(--bg-input);
+  background-color: var(--bg-input);
   border: 1px solid var(--border-control);
   border-radius: 2px;
 }
@@ -158,25 +155,19 @@
   cursor: pointer;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
-.e3d-outliner-row .e3d-hdr-btn {
-  height: 18px;
-  padding: 0 4px;
-}
-
 .e3d-outliner-row:hover {
-  background: var(--bg-surface-hover);
+  background-color: var(--bg-surface-hover);
 }
 
 .e3d-outliner-row.is-selected {
-  background: rgba(53, 116, 184, 0.35);
+  background-color: rgba(53, 116, 184, 0.35);
 }
 
 .e3d-outliner-row.is-active {
-  background: var(--accent-blue);
+  background-color: var(--accent-blue);
   color: #ffffff;
 }
 
@@ -189,7 +180,7 @@
   max-height: calc(100% - 132px);
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-panel);
   border-radius: 2px;
   z-index: 8;
@@ -202,15 +193,14 @@
 .e3d-sidebar-tabs {
   display: flex;
   height: 26px;
-  background: var(--bg-app);
+  background-color: var(--bg-app);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .e3d-sb-tab {
   flex: 1;
-  height: 23px;
-  margin-top: 2px;
-  background: transparent;
+  height: 25px;
+  background-color: transparent;
   border: none;
   border-right: 1px solid var(--border-subtle);
   cursor: pointer;
@@ -220,7 +210,7 @@
 }
 
 .e3d-sb-tab.is-active {
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
   color: var(--text-primary);
   border-bottom: 2px solid var(--accent-blue);
 }
@@ -235,7 +225,7 @@
   bottom: 10px;
   left: 10px;
   width: 236px;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-panel);
   border-radius: 2px;
   z-index: 9;
@@ -245,10 +235,10 @@
   height: 24px;
   line-height: 24px;
   padding: 0 8px;
-  background: var(--bg-surface-header);
+  background-color: var(--bg-surface-header);
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-bold);
 }
 
 .e3d-last-op-body {
@@ -271,7 +261,7 @@
 .e3d-modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.62);
+  background-color: rgba(0, 0, 0, 0.62);
 }
 
 .e3d-modal-dialog {
@@ -281,7 +271,7 @@
   max-height: 84vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
+  background-color: var(--bg-surface);
   border: 1px solid var(--border-panel);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
   border-radius: 2px;
@@ -293,14 +283,14 @@
   justify-content: space-between;
   height: 28px;
   padding: 0 10px;
-  background: var(--bg-surface-header);
+  background-color: var(--bg-surface-header);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .e3d-modal-title {
   margin: 0;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   color: var(--text-primary);
 }
 
@@ -315,7 +305,7 @@
   justify-content: flex-end;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--bg-surface-header);
+  background-color: var(--bg-surface-header);
   border-top: 1px solid var(--border-subtle);
 }
 

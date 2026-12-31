@@ -1,3 +1,4 @@
+// editor-3d/js/editors/properties.js
 (function (E3D) {
   'use strict';
 
@@ -15,6 +16,8 @@
     { id: 'data',        i18n: 'props.tab.data',        svg: '<polygon points="8,2 13,5 13,11 8,14 3,11 3,5" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
     { id: 'material',    i18n: 'props.tab.material',    svg: '<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 2.5A5.5 5.5 0 0 1 13.5 8H8z" fill="currentColor"/>' }
   ];
+
+  const EYEDROPPER_SVG = '<svg class="e3d-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-1.8 1.8-1-1-5.2 5.2-2.5.8.8-2.5 5.2-5.2-1-1z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
   function ja() {
     return I18n.getLang() === 'ja';
@@ -86,6 +89,17 @@
       .filter((o) => o.type === 'mesh' && o.id !== excludeId)
       .map((o) => `<option value="${o.id}" ${selectedId === o.id ? 'selected' : ''}>${Utils.escapeHtml(o.name)}</option>`)
       .join('');
+  }
+
+  function targetPickerRow(label, mod, keyName, excludeId, selectedId) {
+    return `
+      <div class="e3d-prop-row"><span class="e3d-prop-label">${label}</span>
+        <div style="display:flex;gap:3px;align-items:center;">
+          <select class="e3d-select" data-mod-sel="${mod.id}.${keyName}" style="flex:1;min-width:0;">${meshObjOptions(excludeId, selectedId)}</select>
+          <button type="button" class="e3d-btn e3d-btn-icon" data-mod-pick="${mod.id}.${keyName}"
+                  title="${ja() ? 'スポイト: 3Dビュー上で対象オブジェクトをクリックして選択' : 'Eyedropper: Click target in 3D View'}">${EYEDROPPER_SVG}</button>
+        </div>
+      </div>`;
   }
 
   function renderModifierParams(obj, mod) {
@@ -166,20 +180,23 @@
                 <div class="e3d-prop-row"><span class="e3d-prop-label">Skew Z</span>${scrubInput(`${bind}.skewZ`, p.skewZ || 0, 0.02, -3, 3)}</div>`;
       case 'curve': return `<div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '湾曲強度' : 'Strength'}</span>${scrubInput(`${bind}.strength`, p.strength || 0.6, 0.02, -3, 3)}</div>`;
       case 'shrinkwrap':
-        return `<div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? 'ターゲット' : 'Target'}</span><select class="e3d-select" data-mod-sel="${mod.id}.targetId">${meshObjOptions(obj.id, p.targetId)}</select></div>
+        return `${targetPickerRow(ja() ? 'ターゲット' : 'Target', mod, 'targetId', obj.id, p.targetId)}
                 <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? 'オフセット' : 'Offset'}</span>${scrubInput(`${bind}.offset`, p.offset || 0.02, 0.01, -1, 1)}</div>`;
       case 'hook':
-        return `<div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? 'ターゲット' : 'Object'}</span><select class="e3d-select" data-mod-sel="${mod.id}.targetId">${meshObjOptions(obj.id, p.targetId)}</select></div>
+        return `${targetPickerRow(ja() ? 'ターゲット' : 'Object', mod, 'targetId', obj.id, p.targetId)}
                 <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '強さ' : 'Strength'}</span>${scrubInput(`${bind}.strength`, p.strength || 0.5, 0.02, 0, 1)}</div>
                 <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '影響半径' : 'Radius'}</span>${scrubInput(`${bind}.radius`, p.radius || 1.5, 0.05, 0.1, 10)}</div>`;
       case 'boolean':
-        return `<div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '演算' : 'Operation'}</span>
+        return `<div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '演算方法' : 'Operation'}</span>
                   <select class="e3d-select" data-mod-sel="${mod.id}.operation">
-                    <option value="union" ${p.operation==='union'?'selected':''}>${ja()?'和 (Union)':'Union'}</option>
-                    <option value="difference" ${p.operation==='difference'?'selected':''}>${ja()?'差 (Difference)':'Difference'}</option>
-                    <option value="intersect" ${p.operation==='intersect'?'selected':''}>${ja()?'積 (Intersect)':'Intersect'}</option>
+                    <option value="difference" ${!p.operation||p.operation==='difference'?'selected':''}>${ja()?'差 (くり抜き)':'Difference'}</option>
+                    <option value="union" ${p.operation==='union'?'selected':''}>${ja()?'和 (合体)':'Union'}</option>
+                    <option value="intersect" ${p.operation==='intersect'?'selected':''}>${ja()?'積 (交差部分)':'Intersect'}</option>
                   </select></div>
-                <div class="e3d-prop-row"><span class="e3d-prop-label">${ja() ? '対象' : 'Object'}</span><select class="e3d-select" data-mod-sel="${mod.id}.targetId">${meshObjOptions(obj.id, p.targetId)}</select></div>`;
+                ${targetPickerRow(ja() ? '対象オブジェクト' : 'Object', mod, 'targetId', obj.id, p.targetId)}
+                <div class="e3d-label-muted" style="white-space:normal;line-height:1.35;">
+                  ${ja() ? '※ スポイトボタンを押してから 3D ビューで対象をクリックすると選択欄に入ります。' : '* Click eyedropper then pick an object in 3D View.'}
+                </div>`;
       default:
         return `<span class="e3d-label-muted">${ja() ? '自動評価モディファイア' : 'Automatic modifier'}</span>`;
     }
@@ -190,7 +207,8 @@
       return `<div class="e3d-panel-body"><span class="e3d-label-muted">${ja() ? 'メッシュを選択してください' : 'Select a Mesh object'}</span></div>`;
     }
     const catalog = E3D.Modifiers ? E3D.Modifiers.CATALOG : [];
-    const options = catalog.map((m) => `<option value="${m.type}">${ja() ? m.labelJa : m.labelEn}</option>`).join('');
+    const options = `<option value="">-- ${ja() ? 'モディファイアを追加 (選択で即追加)' : 'Add Modifier...'} --</option>`
+      + catalog.map((m) => `<option value="${m.type}">${ja() ? m.labelJa : m.labelEn}</option>`).join('');
     const stackHtml = (obj.modifiers || []).map((mod) => `
       <div class="e3d-panel-box">
         <div class="e3d-panel-head" style="cursor:default;">
@@ -210,10 +228,7 @@
 
     return `
       <div class="e3d-panel-body" style="border-bottom:1px solid var(--border-subtle);">
-        <div style="display:flex;gap:4px;">
-          <select id="e3d-add-mod-select" class="e3d-select" style="flex:1;">${options}</select>
-          <button type="button" id="e3d-btn-add-mod" class="e3d-btn e3d-btn-primary">${I18n.t('common.add')}</button>
-        </div>
+        <select id="e3d-add-mod-select" class="e3d-select" style="width:100%;">${options}</select>
       </div>
       ${stackHtml || `<div class="e3d-panel-body"><span class="e3d-label-muted">${ja() ? 'モディファイアなし' : 'No Modifiers'}</span></div>`}`;
   }
@@ -404,15 +419,12 @@
   }
 
   function syncLiveTransformInputs() {
-    const contentEl = document.getElementById('e3d-props-content');
-    const obj = State.getActiveObject();
+    const contentEl = document.getElementById('e3d-props-content'), obj = State.getActiveObject();
     if (!contentEl || !obj || State.get().activePropTab !== 'object') return;
     ['location', 'rotation', 'scale'].forEach((prop) => {
       for (let i = 0; i < 3; i += 1) {
         const el = contentEl.querySelector(`[data-bind="active.${prop}.${i}"]`);
-        if (el && document.activeElement !== el) {
-          el.value = Utils.formatNumber(obj[prop][i], 3);
-        }
+        if (el && document.activeElement !== el) el.value = Utils.formatNumber(obj[prop][i], 3);
       }
     });
   }
@@ -425,8 +437,7 @@
       if (!obj) return;
       const parts = bind.split('.');
       if (parts[1] === 'location' || parts[1] === 'rotation' || parts[1] === 'scale') {
-        obj[parts[1]][Number(parts[2])] = numVal;
-        Events.emit('object:changed', { ids: [obj.id] });
+        obj[parts[1]][Number(parts[2])] = numVal; Events.emit('object:changed', { ids: [obj.id] });
       } else if (parts[1] === 'name') {
         obj.name = String(rawVal); Events.emit('scene:changed');
       } else if (parts[1] === 'displayColor' || parts[1] === 'rotationMode' || parts[1] === 'materialId') {
@@ -434,8 +445,7 @@
       }
     } else if (bind.startsWith('mat.')) {
       if (!obj) return;
-      const mat = State.getMaterial(obj.materialId);
-      mat[bind.slice(4)] = numVal;
+      const mat = State.getMaterial(obj.materialId); mat[bind.slice(4)] = numVal;
       Events.emit('material:changed', { materialId: mat.id });
     } else if (bind.startsWith('mod.')) {
       if (!obj) return;
@@ -446,20 +456,15 @@
       else mod.params[paramKey] = numVal;
       Events.emit('object:rebuilt', { id: obj.id });
     } else if (bind.startsWith('render.')) {
-      s.render[bind.slice(7)] = typeof rawVal === 'string' && isNaN(Number(rawVal)) ? rawVal : numVal;
-      Events.emit('render:changed');
+      s.render[bind.slice(7)] = typeof rawVal === 'string' && isNaN(Number(rawVal)) ? rawVal : numVal; Events.emit('render:changed');
     } else if (bind.startsWith('world.')) {
       const key = bind.slice(6);
       if (key === 'bgColor') {
         s.world.bgColor = String(rawVal);
         if (!s.world.bgStrength || s.world.bgStrength <= 0) {
-          s.world.bgStrength = 1.0;
-          const strIn = document.querySelector('[data-bind="world.bgStrength"]');
-          if (strIn) strIn.value = '1';
+          s.world.bgStrength = 1.0; const strIn = document.querySelector('[data-bind="world.bgStrength"]'); if (strIn) strIn.value = '1';
         }
-      } else {
-        s.world[key] = numVal;
-      }
+      } else s.world[key] = numVal;
       Events.emit('world:changed');
     } else if (bind.startsWith('units.')) {
       s.units[bind.slice(6)] = bind === 'units.scale' ? numVal : String(rawVal);
@@ -475,17 +480,13 @@
   }
 
   function render() {
-    const tabsEl = document.getElementById('e3d-props-tabs');
-    const contentEl = document.getElementById('e3d-props-content');
-    const ctxEl = document.getElementById('e3d-props-context');
+    const tabsEl = document.getElementById('e3d-props-tabs'), contentEl = document.getElementById('e3d-props-content'), ctxEl = document.getElementById('e3d-props-context');
     if (!tabsEl || !contentEl) return;
-
     const s = State.get(), active = State.getActiveObject();
     if (ctxEl) ctxEl.textContent = `${s.projectName.replace('.pm3d', '')} > ${active ? active.name : (ja() ? 'シーン' : 'Scene')}`;
 
     tabsEl.innerHTML = TABS.map((t) => `
-      <button type="button" class="e3d-prop-tab-btn ${s.activePropTab === t.id ? 'is-active' : ''}"
-              data-prop-tab="${t.id}" title="${I18n.t(t.i18n)}">
+      <button type="button" class="e3d-prop-tab-btn ${s.activePropTab === t.id ? 'is-active' : ''}" data-prop-tab="${t.id}" title="${I18n.t(t.i18n)}">
         ${E3D.Utils.svgIcon(t.svg)}
       </button>`).join('');
 
@@ -511,20 +512,11 @@
 
     contentEl.querySelectorAll('[data-mat-bind]').forEach((el) => {
       const k = el.getAttribute('data-mat-bind');
-      el.addEventListener('input', () => {
-        if (!active) return;
-        const mat = State.getMaterial(active.materialId); mat[k] = el.value;
-        Events.emit('material:changed', { materialId: mat.id });
-      });
+      el.addEventListener('input', () => { if (!active) return; const mat = State.getMaterial(active.materialId); mat[k] = el.value; Events.emit('material:changed', { materialId: mat.id }); });
     });
 
     contentEl.querySelectorAll('[data-mat-chk]').forEach((chk) => {
-      chk.addEventListener('change', () => {
-        if (!active) return;
-        const mat = State.getMaterial(active.materialId);
-        mat[chk.getAttribute('data-mat-chk')] = chk.checked;
-        Events.emit('material:changed', { materialId: mat.id });
-      });
+      chk.addEventListener('change', () => { if (!active) return; const mat = State.getMaterial(active.materialId); mat[chk.getAttribute('data-mat-chk')] = chk.checked; Events.emit('material:changed', { materialId: mat.id }); });
     });
 
     contentEl.querySelectorAll('[data-data-bind]').forEach((el) => {
@@ -538,9 +530,10 @@
       chk.addEventListener('change', () => { if (active) { active.data[chk.getAttribute('data-data-chk')] = chk.checked; Events.emit('material:changed', {}); } });
     });
 
-    contentEl.querySelector('#e3d-btn-add-mod')?.addEventListener('click', () => {
-      const sel = contentEl.querySelector('#e3d-add-mod-select');
-      if (active && sel && E3D.Modifiers) E3D.Modifiers.addModifier(active.id, sel.value);
+    // Immediately add modifier as soon as user selects one from dropdown
+    contentEl.querySelector('#e3d-add-mod-select')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (active && val && E3D.Modifiers) E3D.Modifiers.addModifier(active.id, val);
     });
 
     contentEl.querySelectorAll('[data-mod-act]').forEach((btn) => {
@@ -580,6 +573,23 @@
       });
     });
 
+    contentEl.querySelectorAll('[data-mod-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!active || !E3D.Viewport3D?.startObjectPicker) return;
+        const [modId, key] = btn.getAttribute('data-mod-pick').split('.');
+        btn.classList.add('e3d-btn-primary');
+        E3D.Viewport3D.startObjectPicker(active.id, (pickedId) => {
+          const mod = active.modifiers.find((m) => m.id === modId);
+          if (mod && pickedId) {
+            State.pushUndo('Pick Modifier Target');
+            mod.params[key] = pickedId;
+            Events.emit('object:rebuilt', { id: active.id });
+          }
+          render();
+        });
+      });
+    });
+
     contentEl.querySelector('#e3d-btn-new-mat')?.addEventListener('click', () => {
       if (!active) return;
       State.pushUndo('New Material');
@@ -611,12 +621,7 @@
         if (op === 'cycles_slot' && E3D.Extensions) E3D.Extensions.openSlot('cycles');
         if (op === 'physics_bake_ext' && E3D.Extensions) E3D.Extensions.openSlot('physics_bake');
         if (op === 'add_shapekey' && active && E3D.Rigging) { E3D.Rigging.addShapeKey(active.id); render(); }
-        if (op === 'reset_world') {
-          State.pushUndo('Reset World');
-          s.world.bgColor = '#2c2c2c';
-          s.world.bgStrength = 1.0;
-          Events.emit('world:changed');
-        }
+        if (op === 'reset_world') { State.pushUndo('Reset World'); s.world.bgColor = '#2c2c2c'; s.world.bgStrength = 1.0; Events.emit('world:changed'); }
         render();
       });
     });
@@ -625,17 +630,11 @@
   const Properties = {
     init() {
       Events.on('selection:changed', render);
-      Events.on('object:changed', ({ live }) => {
-        if (live) syncLiveTransformInputs();
-        else render();
-      });
+      Events.on('object:changed', ({ live }) => { if (live) syncLiveTransformInputs(); else render(); });
       Events.on('state:restored', render);
       Events.on('properties:refresh', render);
       Events.on('i18n:changed', render);
-      Events.on('scrub:update', ({ el, value }) => {
-        const bind = el.getAttribute('data-bind');
-        if (bind) applyBindingValue(bind, value);
-      });
+      Events.on('scrub:update', ({ el, value }) => { const bind = el.getAttribute('data-bind'); if (bind) applyBindingValue(bind, value); });
       render();
     },
     render

@@ -7,7 +7,7 @@
   background: var(--bg-app);
 }
 
-/* 1. Top Menu Bar (#menu-bar) - exact match with image-editor */
+/* 1. Top Menu Bar (#menu-bar) */
 #menu-bar {
   display: flex;
   align-items: center;
@@ -23,7 +23,7 @@
 .e3d-topbar-left {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -37,13 +37,13 @@
 .app-brand {
   display: flex;
   align-items: center;
-  margin-right: 0;
+  margin-right: 4px;
   flex-shrink: 0;
 }
 
 .brand-badge {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   background: transparent;
@@ -61,7 +61,7 @@
 }
 
 .brand-logo-fallback {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #e2e2e2;
 }
@@ -74,9 +74,9 @@
 }
 
 .menu-root-btn {
-  padding: 3px 6px;
-  font-size: 11px;
-  font-weight: 600;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 500;
   border-radius: 2px;
   border: 1px solid transparent;
   background: transparent;
@@ -98,7 +98,7 @@
   overflow-x: auto;
   scrollbar-width: none;
   margin-left: 4px;
-  padding-left: 6px;
+  padding-left: 8px;
   border-left: 1px solid #424242;
   min-width: 0;
 }
@@ -108,16 +108,16 @@
 }
 
 .e3d-ws-tab {
-  height: 20px;
+  height: 21px;
   padding: 2px 8px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
   color: #b8b8b8;
   cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 14px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
   white-space: nowrap;
 }
 
@@ -154,8 +154,8 @@
 #option-bar input,
 #option-bar select {
   height: 22px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
   background-color: #1d1d1d;
   border: 1px solid #525252;
   color: #e2e2e2;
@@ -177,7 +177,7 @@
   background: #222222;
 }
 
-/* 3. Left Tool Bar (#tool-bar) - hidden scrollbar so 21 tools never clip or turn white */
+/* 3. Left Tool Bar (#tool-bar) */
 #tool-bar {
   width: 46px;
   padding: 6px 0 8px;
@@ -205,9 +205,10 @@
 }
 
 .tool-btn {
+  position: relative;
   width: 34px;
-  height: 28px;
-  margin-bottom: 2px;
+  height: 30px;
+  margin-bottom: 3px;
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
@@ -224,6 +225,7 @@
   width: 18px;
   height: 18px;
   display: block;
+  pointer-events: none;
 }
 
 .tool-btn:hover {
@@ -237,6 +239,30 @@
   color: #ffffff;
   border: 1px solid #525252;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.tool-flyout-arrow {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 5px 5px;
+  border-color: transparent transparent #868686 transparent;
+  pointer-events: none;
+}
+
+.tool-btn.active .tool-flyout-arrow {
+  border-color: transparent transparent #e2e2e2 transparent;
+}
+
+.tool-sep {
+  width: 28px;
+  height: 1px;
+  background: #424242;
+  margin: 5px 0 6px;
+  flex-shrink: 0;
 }
 
 /* Center & Right Columns */
@@ -363,8 +389,8 @@
   border: 1px solid transparent;
   border-radius: 2px;
   cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 500;
   color: #e2e2e2;
 }
 
@@ -422,12 +448,8 @@
 }
 
 #e3d-nav-gizmo {
-  cursor: grab;
+  cursor: default;
   border-radius: 50%;
-}
-
-#e3d-nav-gizmo:active {
-  cursor: grabbing;
 }
 
 .e3d-nav-quick {
@@ -466,7 +488,7 @@
   height: 24px;
   padding: 0 10px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   background-color: #323232;
   border-top: 1px solid #1a1a1a;
   color: #b8b8b8;

@@ -7,6 +7,7 @@
   let scrubTarget = null;
   let lastActionFn = null;
   let clipboardObjects = [];
+  let activeMenuGroup = null; // 'top' | 'vp' | null
   let lastMousePos = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
 
   function ja() {
@@ -24,17 +25,19 @@
     const pie = document.getElementById('e3d-pie-layer');
     if (dd) dd.innerHTML = '';
     if (pie) pie.innerHTML = '';
-    document.querySelectorAll('.e3d-menu-trigger.is-open').forEach((el) => el.classList.remove('is-open'));
+    activeMenuGroup = null;
+    document.querySelectorAll('.e3d-menu-trigger.is-open, [data-vp-menu].is-open').forEach((el) => el.classList.remove('is-open'));
   }
 
-  // Viewport Clamping & Flip dropdown/submenu builder
   function openDropdown(x, y, items, anchorRect = null) {
     const MARGIN = 8;
     const layer = document.getElementById('e3d-dropdown-layer');
     if (!layer) return;
 
+    const keepGroup = activeMenuGroup;
     if (!anchorRect) {
       closeMenus();
+      activeMenuGroup = keepGroup;
     } else {
       layer.querySelectorAll('[data-submenu="1"]').forEach((el) => el.remove());
     }
@@ -81,13 +84,11 @@
 
     layer.appendChild(box);
 
-    // Measure actual rendered bounding box and clamp/flip inside viewport
     const rect = box.getBoundingClientRect();
     let finalLeft = x;
     let finalTop = y;
 
     if (anchorRect) {
-      // Submenu: flip left if overflowing right edge
       if (finalLeft + rect.width > window.innerWidth - MARGIN) {
         finalLeft = Math.max(MARGIN, anchorRect.left - rect.width + 2);
       }
@@ -95,13 +96,11 @@
         finalTop = Math.max(MARGIN, window.innerHeight - rect.height - MARGIN);
       }
     } else {
-      // Root context/dropdown: flip left or shift within viewport
       if (finalLeft + rect.width > window.innerWidth - MARGIN) {
         finalLeft = finalLeft - rect.width >= MARGIN
           ? finalLeft - rect.width
           : Math.max(MARGIN, window.innerWidth - rect.width - MARGIN);
       }
-      // Flip upward if it fits above cursor, else shift up from bottom margin
       if (finalTop + rect.height > window.innerHeight - MARGIN) {
         finalTop = finalTop - rect.height >= MARGIN
           ? finalTop - rect.height
@@ -196,8 +195,7 @@
 
   function openMoveToCollectionModal() {
     if (!E3D.UI) return;
-    const s = State.get();
-    const cols = s.collections.filter((c) => c.id !== 'col_scene');
+    const s = State.get(), cols = s.collections.filter((c) => c.id !== 'col_scene');
     const opts = cols.map((c) => `<option value="${c.id}">${Utils.escapeHtml(c.name)}</option>`).join('');
     E3D.UI.openModal(ja() ? 'コレクションへ移動 [M]' : 'Move to Collection [M]', `
       <select id="e3d-m2c-sel" class="e3d-select" style="width:100%;">${opts}</select>
@@ -206,11 +204,7 @@
         label: I18n.t('common.apply'), primary: true,
         action: () => {
           const cid = document.getElementById('e3d-m2c-sel')?.value;
-          if (cid) {
-            State.pushUndo('Move to Collection');
-            State.getSelectedObjects().forEach((o) => { o.collectionId = cid; });
-            Events.emit('scene:changed');
-          }
+          if (cid) { State.pushUndo('Move to Collection'); State.getSelectedObjects().forEach((o) => { o.collectionId = cid; }); Events.emit('scene:changed'); }
           E3D.UI.closeModal();
         }
       },
@@ -219,13 +213,10 @@
   }
 
   function purgeUnusedData() {
-    const s = State.get();
-    const usedMats = new Set(['mat_default']);
+    const s = State.get(), usedMats = new Set(['mat_default']);
     for (const id of s.objectOrder) { const o = s.objects[id]; if (o && o.materialId) usedMats.add(o.materialId); }
     let count = 0;
-    for (const mid of Object.keys(s.materials)) {
-      if (!usedMats.has(mid)) { delete s.materials[mid]; count += 1; }
-    }
+    for (const mid of Object.keys(s.materials)) { if (!usedMats.has(mid)) { delete s.materials[mid]; count += 1; } }
     Events.emit('properties:refresh');
     alert(ja() ? `未使用データブロックを ${count} 件削除しました。` : `Purged ${count} unused data-block(s).`);
   }
@@ -275,11 +266,7 @@
     const active = State.getActiveObject();
     if (!active) return;
     const next = window.prompt(ja() ? 'オブジェクト名を変更 [F2]' : 'Rename Active Item [F2]', active.name);
-    if (next && next.trim()) {
-      State.pushUndo('Rename Active');
-      active.name = next.trim();
-      Events.emit('scene:changed');
-    }
+    if (next && next.trim()) { State.pushUndo('Rename Active'); active.name = next.trim(); Events.emit('scene:changed'); }
   }
 
   function getTopMenuItems(menuId) {
@@ -329,10 +316,8 @@
           label: ja() ? 'スクリーンショット保存 (PNG)' : 'Save Screenshot (PNG)',
           action: () => {
             if (!E3D.Viewport3D) return;
-            const a = document.createElement('a');
-            a.href = E3D.Viewport3D.captureImageDataUrl();
-            a.download = `screenshot_${Date.now()}.png`;
-            a.click();
+            const a = document.createElement('a'); a.href = E3D.Viewport3D.captureImageDataUrl();
+            a.download = `screenshot_${Date.now()}.png`; a.click();
           }
         }
       ];
@@ -353,8 +338,7 @@
     ];
     if (isCam) {
       items.push({
-        label: ja() ? 'アクティブオブジェクトをカメラに設定' : 'Set Active Object as Camera',
-        key: 'Ctrl+Num0',
+        label: ja() ? 'アクティブオブジェクトをカメラに設定' : 'Set Active Object as Camera', key: 'Ctrl+Num0',
         action: () => { State.get().viewport.activeCameraId = active.id; E3D.Viewport3D.setPresetView('camera'); }
       });
     }
@@ -621,9 +605,24 @@
     ];
   }
 
+  function showTopMenu(btn) {
+    const r = btn.getBoundingClientRect();
+    activeMenuGroup = 'top';
+    openDropdown(r.left, r.bottom + 1, getTopMenuItems(btn.getAttribute('data-menu')));
+    btn.classList.add('is-open');
+  }
+
+  function showVpMenu(btn) {
+    const r = btn.getBoundingClientRect();
+    activeMenuGroup = 'vp';
+    openDropdown(r.left, r.bottom + 1, getViewportMenuItems(btn.getAttribute('data-vp-menu')));
+    btn.classList.add('is-open');
+  }
+
   const Controls = {
     openDropdown,
     openContextMenu(x, y) {
+      activeMenuGroup = null;
       openDropdown(x, y, getContextMenuItems());
     },
 
@@ -652,7 +651,10 @@
       window.addEventListener('contextmenu', (e) => { if (handlePropertyRightClick(e)) return; });
 
       window.addEventListener('mousedown', (e) => {
-        if (!e.target.closest('.e3d-dropdown') && !e.target.closest('#e3d-pie-layer')) closeMenus();
+        if (!e.target.closest('.e3d-dropdown') && !e.target.closest('#e3d-pie-layer')
+            && !e.target.closest('.e3d-menu-trigger') && !e.target.closest('[data-vp-menu]')) {
+          closeMenus();
+        }
         const el = e.target.closest('.e3d-scrub');
         if (!el || e.button !== 0 || document.activeElement === el) return;
         scrubTarget = {
@@ -685,20 +687,31 @@
         }
       });
 
+      // Top Menu Bar: click toggles, hover switches automatically when open
       document.querySelectorAll('.e3d-menu-trigger').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const r = btn.getBoundingClientRect();
-          btn.classList.add('is-open');
-          openDropdown(r.left, r.bottom + 1, getTopMenuItems(btn.getAttribute('data-menu')));
+          if (btn.classList.contains('is-open')) closeMenus();
+          else showTopMenu(btn);
+        });
+        btn.addEventListener('mouseenter', () => {
+          if (activeMenuGroup === 'top' && !btn.classList.contains('is-open')) {
+            showTopMenu(btn);
+          }
         });
       });
 
+      // Viewport Header Menu: click toggles, hover switches automatically when open
       document.querySelectorAll('[data-vp-menu]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const r = btn.getBoundingClientRect();
-          openDropdown(r.left, r.bottom + 1, getViewportMenuItems(btn.getAttribute('data-vp-menu')));
+          if (btn.classList.contains('is-open')) closeMenus();
+          else showVpMenu(btn);
+        });
+        btn.addEventListener('mouseenter', () => {
+          if (activeMenuGroup === 'vp' && !btn.classList.contains('is-open')) {
+            showVpMenu(btn);
+          }
         });
       });
 
